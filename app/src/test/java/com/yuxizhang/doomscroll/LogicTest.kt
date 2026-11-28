@@ -212,3 +212,63 @@ class BackupTest {
         assertEquals(0, Backup.read("""{"app":"com.yuxizhang.doomscroll","schema":1}""").getOrThrow().length())
     }
 }
+
+/** Animation setting: which mode results from the switch, "Bewegung reduzieren" and the phone's animation scale. */
+class MotionTest {
+
+    @Test
+    fun switchOffAlwaysWins() {
+        for (reduce in Motion.REDUCE_VALUES) {
+            for (scale in listOf(0f, 1f, 2f)) {
+                assertEquals(MotionMode.OFF, Motion.mode(false, reduce, scale))
+            }
+        }
+    }
+
+    @Test
+    fun followingThePhoneUsesItsAnimationScale() {
+        assertEquals(MotionMode.FULL, Motion.mode(true, Motion.REDUCE_SYSTEM, 1f))
+        assertEquals(MotionMode.FULL, Motion.mode(true, Motion.REDUCE_SYSTEM, 0.5f))
+        // "Animationen entfernen" starts calm motion, not "off".
+        assertEquals(MotionMode.REDUCED, Motion.mode(true, Motion.REDUCE_SYSTEM, 0f))
+    }
+
+    @Test
+    fun ownChoiceOverridesThePhone() {
+        assertEquals(MotionMode.REDUCED, Motion.mode(true, Motion.REDUCE_ON, 1f))
+        assertEquals(MotionMode.FULL, Motion.mode(true, Motion.REDUCE_OFF, 0f))
+    }
+
+    @Test
+    fun unknownReduceValueCountsAsFollowingThePhone() {
+        assertEquals(Motion.REDUCE_SYSTEM, Motion.cleanReduce(null))
+        assertEquals(Motion.REDUCE_SYSTEM, Motion.cleanReduce(""))
+        assertEquals(Motion.REDUCE_SYSTEM, Motion.cleanReduce("ja"))
+        for (value in Motion.REDUCE_VALUES) assertEquals(value, Motion.cleanReduce(value))
+    }
+
+    @Test
+    fun fadesJumpWhenOffAndAreShortWhenCalm() {
+        assertEquals(0L, Motion.fadeInMs(MotionMode.OFF))
+        assertEquals(0L, Motion.fadeOutMs(MotionMode.OFF))
+        assertEquals(Motion.REDUCED_MS, Motion.fadeInMs(MotionMode.REDUCED))
+        assertEquals(0L, Motion.fadeOutMs(MotionMode.REDUCED))
+        assertTrue(Motion.fadeInMs(MotionMode.FULL) > Motion.REDUCED_MS)
+        assertTrue(Motion.fadeOutMs(MotionMode.FULL) in 1 until Motion.fadeInMs(MotionMode.FULL))
+    }
+
+    @Test
+    fun backupsKeepTheMotionSettingsAndOldOnesStillRead() {
+        assertTrue(Store.isSafeKey(Store.KEY_MOTION_ON))
+        assertTrue(Store.isSafeKey(Store.KEY_MOTION_REDUCE))
+        val withMotion = Backup.read(
+            """{"app":"com.yuxizhang.doomscroll","schema":${Store.SCHEMA},"values":{"motion_on":false,"motion_reduce":"on"}}""",
+        ).getOrThrow()
+        assertFalse(withMotion.getBoolean(Store.KEY_MOTION_ON))
+        assertEquals("on", withMotion.getString(Store.KEY_MOTION_REDUCE))
+        // A backup from before the switch has no motion keys; the app then keeps its defaults.
+        val old = Backup.read("""{"app":"com.yuxizhang.doomscroll","schema":1,"values":{"global_limit":20}}""").getOrThrow()
+        assertTrue(old.optBoolean(Store.KEY_MOTION_ON, true))
+        assertEquals(Motion.REDUCE_SYSTEM, Motion.cleanReduce(old.optString(Store.KEY_MOTION_REDUCE)))
+    }
+}

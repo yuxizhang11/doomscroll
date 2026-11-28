@@ -11,8 +11,9 @@ Android-App (Kotlin, reine Framework-Views, kein AndroidX, kein Compose). Zählt
   - `Store.kt`: alle Einstellungen und Tageszähler in einer SharedPreferences-Datei, `SCHEMA` und Migrationen. `Backup.kt`: Export und Import als JSON.
   - `MainActivity.kt`: Einstellungen, Einführung, Heute-Anzeige. `UnlockActivity.kt`: Satz oder 20 Zeichen abtippen zum Lockern.
   - `Ui.kt`: kleines Design-System aus Framework-Views (Farben, Karten, Knöpfe). `AdminReceiver.kt`: Geräteadmin ohne Rechte.
+  - `Motion.kt`: Animationsschalter (`motion_on`, `motion_reduce` in `Store.kt`, Systemwert Animationsskala); Ripple, Schalter, Dialoge, Seitenwechsel und das Hinweis-Overlay fragen hier den Modus ab. Neue Animationen nur über `Motion`.
   - `Updater.kt`, `UpdateJob.kt`: Update-Suche über die GitHub-Releases, Installation, Benachrichtigung. `Changelog.kt`: Änderungen in der App.
-- `app/src/test/`: JVM-Unit-Tests der Logik (Versionsvergleich, Ruhezeit-Fenster, Porno-Filter, Erkennung per Adresse, Backup-Lesen, Changelog).
+- `app/src/test/`: JVM-Unit-Tests der Logik (Versionsvergleich, Ruhezeit-Fenster, Porno-Filter, Erkennung per Adresse, Backup-Lesen, Animationsmodus, Changelog).
 - `app/src/main/res/xml/accessibility_config.xml`: Paketliste des Service, muss zu `TargetApp`, `AdultFilter.BROWSERS` und `Guard.PACKAGES` passen.
 - `CHANGELOG.md` und `Changelog.kt` müssen gleich bleiben, `TESTLISTE.md` hat pro Release einen Abschnitt.
 - `.github/workflows/build.yml` (Build, Lint, Release bei Push auf `main`), `smoke.yml` und `.github/smoke.sh` (Start auf dem Emulator).

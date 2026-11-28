@@ -36,6 +36,8 @@ class Store private constructor(context: Context) {
         val from = prefs.getInt(KEY_SCHEMA, 0)
         if (from >= SCHEMA) return
         // 0 → 1: nothing changes, the schema number is only stored from now on.
+        // The animation settings (motion_on, motion_reduce) came later without a new schema: a missing
+        // key reads as its default, and older app versions skip keys they do not know.
         prefs.edit().putInt(KEY_SCHEMA, SCHEMA).apply()
     }
 
@@ -60,6 +62,8 @@ class Store private constructor(context: Context) {
                 key.startsWith(HISTORY) -> values.optLong(key, -1).takeIf { it >= 0 }?.let { editor.putLong(key, it) }
                 key.startsWith("hint_") -> editor.putBoolean(key, values.optBoolean(key, true))
                 key == KEY_TEXT_SCALE -> editor.putInt(key, values.optInt(key, 100).coerceIn(80, 200))
+                key == KEY_MOTION_ON -> editor.putBoolean(key, values.optBoolean(key, true))
+                key == KEY_MOTION_REDUCE -> editor.putString(key, Motion.cleanReduce(values.optString(key)))
                 // Own words are only ever added, never dropped by an import.
                 key == KEY_ADULT_WORDS -> values.optJSONArray(key)?.let { arr ->
                     editor.putStringSet(key, adultWords + (0 until arr.length()).mapNotNull { cleanWord(arr.optString(it)) })
@@ -68,9 +72,6 @@ class Store private constructor(context: Context) {
         }
         editor.apply()
     }
-
-    private fun isSafeKey(key: String) =
-        key.startsWith(HISTORY) || key.startsWith("hint_") || key == KEY_TEXT_SCALE || key == KEY_ADULT_WORDS
 
     var perAppMode: Boolean
         get() = prefs.getBoolean(KEY_PER_APP, false)
@@ -168,6 +169,16 @@ class Store private constructor(context: Context) {
         set(value) = prefs.edit().putInt(KEY_TEXT_SCALE, value.coerceIn(80, 200)).apply()
 
     val textScale: Float get() = textScalePercent / 100f
+
+    /** The "Animationen" switch; off lets everything jump. */
+    var motionOn: Boolean
+        get() = prefs.getBoolean(KEY_MOTION_ON, true)
+        set(value) = prefs.edit().putBoolean(KEY_MOTION_ON, value).apply()
+
+    /** "Bewegung reduzieren": [Motion.REDUCE_SYSTEM] (follow the phone), [Motion.REDUCE_ON] or [Motion.REDUCE_OFF]. */
+    var motionReduce: String
+        get() = Motion.cleanReduce(prefs.getString(KEY_MOTION_REDUCE, null))
+        set(value) = prefs.edit().putString(KEY_MOTION_REDUCE, Motion.cleanReduce(value)).apply()
 
     /** Own words for the porn blocker, e.g. "deepfake"; blocked in browsers like "porn". */
     val adultWords: Set<String>
@@ -287,6 +298,8 @@ class Store private constructor(context: Context) {
         const val SCHEMA = 1
         private const val KEY_SCHEMA = "schema_version"
         private const val KEY_TEXT_SCALE = "text_scale"
+        const val KEY_MOTION_ON = "motion_on"
+        const val KEY_MOTION_REDUCE = "motion_reduce"
         private const val KEY_ADULT_WORDS = "adult_words"
         private const val KEY_PROTECTION_UNTIL = "protection_until"
         private const val KEY_ADMIN_SETUP_UNTIL = "admin_setup_until"
@@ -294,6 +307,11 @@ class Store private constructor(context: Context) {
         /** Keys of the limit settings, which only change through the screen's save. */
         private val LIMIT_KEYS = setOf(KEY_PER_APP, KEY_GLOBAL_LIMIT, KEY_WARN, KEY_QUIET, KEY_QUIET_START, KEY_QUIET_END)
         private val LIMIT_PREFIXES = listOf("limit_", "enabled_")
+
+        /** Keys a backup may restore without asking: they can never give more time. */
+        internal fun isSafeKey(key: String) =
+            key.startsWith(HISTORY) || key.startsWith("hint_") || key == KEY_TEXT_SCALE || key == KEY_ADULT_WORDS ||
+                key == KEY_MOTION_ON || key == KEY_MOTION_REDUCE
 
         /** Lower case, trimmed, at least 2 characters so a single letter cannot block every page. */
         fun cleanWord(word: String): String? = word.trim().lowercase().takeIf { it.length >= 2 }
