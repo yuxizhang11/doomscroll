@@ -8,8 +8,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.text.InputType
 import android.util.TypedValue
@@ -44,6 +46,9 @@ class Ui(private val context: Context) {
     val dangerSoft = if (dark) 0xFF3A1E22.toInt() else 0xFFFDECEC.toInt()
     val success = if (dark) 0xFF4ADE80.toInt() else 0xFF1E7A4E.toInt()
     val successSoft = if (dark) 0xFF16301F.toInt() else 0xFFE6F6EE.toInt()
+
+    /** Whether and how much the app moves: the "Animationen" setting together with the phone's animation scale. */
+    val motion = Motion.mode(context)
 
     /** Text size chosen in the app on top of the phone's font size (1.0 = normal). */
     val textScale = Store.get(context).textScale
@@ -203,13 +208,16 @@ class Ui(private val context: Context) {
         return bar
     }
 
+    /** [description] is what TalkBack reads for the switch. */
     @Suppress("UseSwitchCompatOrMaterialCode")
-    fun switch(checked: Boolean) = Switch(context).apply {
-        isChecked = checked
-        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        thumbTintList = ColorStateList(states, intArrayOf(accent, if (dark) muted else 0xFFFFFFFF.toInt()))
-        trackTintList = ColorStateList(states, intArrayOf(accent, track))
-    }
+    fun switch(checked: Boolean, description: String): Switch =
+        (if (motion == MotionMode.FULL) Switch(context) else JumpingSwitch(context)).apply {
+            contentDescription = description
+            isChecked = checked
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = ColorStateList(states, intArrayOf(accent, if (dark) muted else 0xFFFFFFFF.toInt()))
+            trackTintList = ColorStateList(states, intArrayOf(accent, track))
+        }
 
     fun input(hint: String) = EditText(context).apply {
         this.hint = hint
@@ -243,8 +251,26 @@ class Ui(private val context: Context) {
         cornerRadius = dp(radiusDp).toFloat()
     }
 
-    private fun ripple(content: GradientDrawable) =
-        RippleDrawable(ColorStateList.valueOf(0x22000000), content, null)
+    /** The touch ripple only runs in full motion; otherwise a pressed button is shown dimmed at once. */
+    private fun ripple(content: GradientDrawable): Drawable {
+        if (motion == MotionMode.FULL) return RippleDrawable(ColorStateList.valueOf(0x22000000), content, null)
+        val pressed = content.constantState!!.newDrawable().mutate().apply { alpha = 150 }
+        return StateListDrawable().apply {
+            setExitFadeDuration(0)
+            setEnterFadeDuration(0)
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), content)
+        }
+    }
+}
+
+/** A switch whose thumb jumps instead of sliding. */
+@Suppress("UseSwitchCompatOrMaterialCode")
+private class JumpingSwitch(context: Context) : Switch(context) {
+    override fun setChecked(checked: Boolean) {
+        super.setChecked(checked)
+        jumpDrawablesToCurrentState()
+    }
 }
 
 /** Rounded progress bar; turns red when full. */

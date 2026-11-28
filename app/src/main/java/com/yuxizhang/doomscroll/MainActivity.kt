@@ -1,7 +1,6 @@
 package com.yuxizhang.doomscroll
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.app.admin.DevicePolicyManager
@@ -26,7 +25,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Settings, today's usage, and the ways to lift a block for today. */
-class MainActivity : Activity() {
+class MainActivity : MotionActivity() {
 
     private lateinit var store: Store
     private lateinit var ui: Ui
@@ -99,7 +98,8 @@ class MainActivity : Activity() {
             .setTitle(title)
             .setMessage(text)
             .setPositiveButton("Super", null)
-            .show()
+            .create()
+            .showFollowing(ui.motion)
     }
 
     private fun askForNotifications() {
@@ -135,7 +135,8 @@ class MainActivity : Activity() {
             .setMessage("Version ${release.version} ist da. Jetzt installieren?")
             .setPositiveButton("Installieren") { _, _ -> installUpdate() }
             .setNegativeButton("Später", null)
-            .show()
+            .create()
+            .showFollowing(ui.motion)
     }
 
     private fun startSetup() {
@@ -154,7 +155,7 @@ class MainActivity : Activity() {
                 ui.spacer(4f),
             )
             for (app in TargetApp.entries) {
-                val toggle = ui.switch(enabled.getValue(app)).apply {
+                val toggle = ui.switch(enabled.getValue(app), app.label).apply {
                     setOnCheckedChangeListener { _, on -> enabled[app] = on }
                 }
                 card.addView(ui.row(ui.label(app.label, 16f, ui.textColor, bold = true), toggle).apply {
@@ -429,11 +430,11 @@ class MainActivity : Activity() {
                 TimePickerDialog(this, { _, h, m ->
                     set(h * 60 + m)
                     button.text = "$prefix ${clock(minute())}"
-                }, minute() / 60, minute() % 60, true).show()
+                }, minute() / 60, minute() % 60, true).showFollowing(ui.motion)
             }
             return button
         }
-        val toggle = ui.switch(quietEnabled).apply {
+        val toggle = ui.switch(quietEnabled, "Ruhezeiten").apply {
             setOnCheckedChangeListener { _, on -> quietEnabled = on }
         }
         return ui.card(
@@ -582,8 +583,7 @@ class MainActivity : Activity() {
     private fun hintsCard(): LinearLayout {
         val card = ui.card(ui.cardTitle("Hinweise"))
         for (hint in Hint.entries) {
-            val toggle = ui.switch(store.isOn(hint)).apply {
-                contentDescription = hint.label
+            val toggle = ui.switch(store.isOn(hint), hint.label).apply {
                 setOnCheckedChangeListener { _, checked -> store.setOn(hint, checked) }
             }
             card.addView(ui.row(ui.label(hint.label, 16f, ui.textColor, bold = true), toggle).apply {
@@ -598,6 +598,13 @@ class MainActivity : Activity() {
     /** Text size inside this app and its popups, on top of the phone's own font size. */
     private fun displayCard(): LinearLayout {
         val selected = TEXT_SIZES.indexOfFirst { it.second == store.textScalePercent }.coerceAtLeast(0)
+        val animations = ui.switch(store.motionOn, "Animationen").apply {
+            setOnCheckedChangeListener { _, on ->
+                store.motionOn = on
+                ui = Ui(this@MainActivity)
+                render()
+            }
+        }
         return ui.card(
             ui.cardTitle("Darstellung"),
             ui.body("Schriftgröße in dieser App und in den Hinweisen. Die Schriftgröße des Handys gilt zusätzlich."),
@@ -606,12 +613,23 @@ class MainActivity : Activity() {
                 ui = Ui(this)
                 render()
             },
+            ui.spacer(12f),
+            ui.label("Bewegung", 16f, ui.textColor, bold = true),
+            ui.row(ui.label("Animationen", 15f, ui.textColor), animations).apply { minimumHeight = ui.dp(48f) },
+            ui.body("Aus: alles springt sofort, auch Hinweise und Seitenwechsel."),
+            ui.label("Bewegung reduzieren", 15f, ui.textColor).apply { setPadding(0, ui.dp(8f), 0, ui.dp(6f)) },
+            ui.segmented(REDUCE_LABELS, Motion.REDUCE_VALUES.indexOf(store.motionReduce)) { i ->
+                store.motionReduce = Motion.REDUCE_VALUES[i]
+                ui = Ui(this)
+                render()
+            },
+            ui.body("„Wie Handy“ folgt der Animationsskala des Handys (bei „Animationen entfernen“ bleibt nur kurzes Überblenden). „An“ und „Aus“ gelten unabhängig vom Handy."),
         )
     }
 
     private fun adultCard(): LinearLayout {
         // Permanently on until the app is uninstalled: the switch is shown but cannot be flipped.
-        val toggle = ui.switch(true).apply { isEnabled = false }
+        val toggle = ui.switch(true, "Porno-Blocker, immer an").apply { isEnabled = false }
         val card = ui.card(
             ui.row(ui.cardTitle("Porno-Blocker"), toggle),
             ui.body("Sperrt pornografische Seiten in Chrome, Firefox, Samsung Internet, Brave, Edge, Opera und weiteren Browsern. Alle anderen Seiten bleiben offen. Immer an, bis die App deinstalliert wird."),
@@ -840,5 +858,6 @@ class MainActivity : Activity() {
         private const val STEP_MINUTES = 5
         private const val MAX_MINUTES = 600
         private val TEXT_SIZES = listOf("Normal" to 100, "Groß" to 115, "Sehr groß" to 130)
+        private val REDUCE_LABELS = listOf("Wie Handy", "An", "Aus")
     }
 }

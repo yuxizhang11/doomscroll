@@ -54,7 +54,7 @@ class BlockerService : AccessibilityService() {
         onBrowserMaybeChanged()
     }
     private val checkGuard = Runnable { onSettingsMaybeChanged() }
-    private val hideOverlay = Runnable { removeOverlay() }
+    private val hideOverlay = Runnable { fadeOutOverlay() }
 
     private var pollTicks = 0
     private val poll = object : Runnable {
@@ -351,17 +351,30 @@ class BlockerService : AccessibilityService() {
                 gravity = Gravity.CENTER
             }
         }
+        val mode = Motion.mode(this, store)
+        val fadeIn = Motion.fadeInMs(mode)
+        if (fadeIn > 0) view.alpha = 0f
         runCatching {
             wm.addView(view, params)
             overlay = view
+            if (fadeIn > 0) view.animate().alpha(1f).setDuration(fadeIn).start()
             handler.postDelayed(hideOverlay, OVERLAY_MS)
         }
+    }
+
+    /** Ends the hint on its own timer: a short fade, or at once when motion is calm or off. */
+    private fun fadeOutOverlay() {
+        val view = overlay ?: return
+        val fadeOut = Motion.fadeOutMs(Motion.mode(this, store))
+        if (fadeOut == 0L) return removeOverlay()
+        view.animate().alpha(0f).setDuration(fadeOut).withEndAction { if (overlay === view) removeOverlay() }.start()
     }
 
     private fun removeOverlay() {
         handler.removeCallbacks(hideOverlay)
         val view = overlay ?: return
         overlay = null
+        view.animate().cancel()
         runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(view) }
     }
 
