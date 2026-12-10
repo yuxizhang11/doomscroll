@@ -12,7 +12,7 @@ Android-App (Kotlin, reine Framework-Views, kein AndroidX, kein Compose). Zählt
   - `MainActivity.kt`: Einstellungen, Einführung, Heute-Anzeige. `UnlockActivity.kt`: Satz oder 20 Zeichen abtippen zum Lockern.
   - `Ui.kt`: kleines Design-System aus Framework-Views (Farben, Karten, Knöpfe). `AdminReceiver.kt`: Geräteadmin ohne Rechte.
   - `Motion.kt`: Animationsschalter (`motion_on`, `motion_reduce` in `Store.kt`, Systemwert Animationsskala); Ripple, Schalter, Dialoge, Seitenwechsel und das Hinweis-Overlay fragen hier den Modus ab. Neue Animationen nur über `Motion`.
-  - `Updater.kt`, `UpdateJob.kt`: Update-Suche über die GitHub-Releases, Installation, Benachrichtigung. `Changelog.kt`: Änderungen in der App.
+  - `Updater.kt`, `UpdateJob.kt`: Update-Suche über die GitHub-Releases, Installation, Benachrichtigung. Der Job warnt auch, wenn der Dienst eingeschaltet, aber nicht gebunden ist; ob er läuft, immer über `BlockerService.state` fragen, nie nur über die Systemeinstellung. `Changelog.kt`: Änderungen in der App.
 - `app/src/test/`: JVM-Unit-Tests der Logik (Versionsvergleich, Ruhezeit-Fenster, Porno-Filter, Erkennung per Adresse, Backup-Lesen, Animationsmodus, Changelog).
 - `app/src/main/res/xml/accessibility_config.xml`: Paketliste des Service, muss zu `TargetApp`, `AdultFilter.BROWSERS` und `Guard.PACKAGES` passen.
 - `CHANGELOG.md` und `Changelog.kt` müssen gleich bleiben, `TESTLISTE.md` hat pro Release einen Abschnitt.

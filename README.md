@@ -4,7 +4,7 @@ Android-App, die Instagram Reels, YouTube Shorts und TikTok auf ein Tageslimit b
 
 ## So funktioniert's
 
-- Die App läuft als Bedienungshilfe (Accessibility Service). Android weckt sie nur bei Bildschirmänderungen in Instagram, YouTube und TikTok, sonst schläft sie. Kein Dauer-Dienst. Internet braucht die App nur, um auf GitHub nach einer neuen Version zu suchen (beim Öffnen und alle 6 Stunden im Hintergrund) und die neue Version zu laden. Eine Benachrichtigung gibt es nur, wenn eine neue Version da ist. Schaltest du die Update-Benachrichtigung unter „Hinweise“ aus, entfällt die Suche im Hintergrund.
+- Die App läuft als Bedienungshilfe (Accessibility Service). Android weckt sie nur bei Bildschirmänderungen in Instagram, YouTube und TikTok, sonst schläft sie. Kein Dauer-Dienst. Internet braucht die App nur, um auf GitHub nach einer neuen Version zu suchen (beim Öffnen und alle 6 Stunden im Hintergrund) und die neue Version zu laden. Benachrichtigungen gibt es nur, wenn eine neue Version da ist oder wenn der Blocker eingeschaltet ist, aber nicht mehr läuft; beide lassen sich unter „Hinweise“ ausschalten. Ohne Update-Benachrichtigung entfällt die Suche im Hintergrund.
 - Gezählt wird nur die Zeit, in der Reels oder Shorts wirklich offen sind. Der Rest von Instagram und YouTube (Feed, Chats, Suche, normale Videos) zählt nicht und bleibt nutzbar.
 - Ist das Limit erreicht, erscheint **„Genug für heute!“** und die App geht aus Reels/Shorts zurück. Bei TikTok geht es zum Startbildschirm, weil TikTok fast nur aus dem Feed besteht.
 - Limit wahlweise gemeinsam für alle Apps oder pro App. Um Mitternacht wird alles zurückgesetzt.
@@ -33,7 +33,7 @@ Danach:
 1. App öffnen und auf **Bedienungshilfen öffnen** tippen.
 2. „Doomscroll Blocker“ einschalten.
 3. Falls Android die Option ausgraut („Eingeschränkte Einstellung“): *Einstellungen → Apps → Doomscroll Blocker → ⋮ → Eingeschränkte Einstellungen zulassen*, dann Schritt 2 wiederholen.
-4. Manche Hersteller (Xiaomi, Huawei, Samsung) beenden Hintergrund-Apps aggressiv. Falls der Blocker nach einiger Zeit aus ist: Akku-Optimierung für die App auf „Nicht optimiert“ stellen.
+4. Manche Hersteller (OnePlus, Oppo, Xiaomi, Huawei, Samsung) beenden Hintergrund-Apps aggressiv. In der App auf **Akku-Optimierung ausschalten** tippen und in den App-Einstellungen Hintergrundaktivität und automatischen Start erlauben. Zeigt die App trotzdem „Blocker ist aus“, den Blocker in den Bedienungshilfen aus- und wieder einschalten.
 
 ## Wenn die Erkennung nach einem App-Update nicht mehr klappt
 
