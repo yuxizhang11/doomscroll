@@ -396,6 +396,8 @@ class MainActivity : MotionActivity() {
             checking -> ui.pill("PRÜFE …", ui.surface, ui.muted)
             else -> ui.pill("AUS", ui.surface, ui.danger)
         }
+        // The margin a pill has inside cards would push it out of the header and cut it off.
+        (pill.layoutParams as LinearLayout.LayoutParams).topMargin = 0
         return ui.column(
             *listOfNotNull(
                 ui.row(ui.label("Doomscroll Blocker", 24f, ui.textColor, bold = true), pill)
