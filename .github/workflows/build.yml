@@ -40,8 +40,8 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release.apk
-      # Every build on main publishes the APK as release v<versionName>.
-      # A new versionName in app/build.gradle.kts creates a new release, otherwise the APK is replaced.
+      # A new versionName in app/build.gradle.kts publishes the APK as release v<versionName>.
+      # A published APK is never replaced: a change only ships once the version is raised.
       - name: Publish release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -53,10 +53,13 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           # Release notes are this version's section of CHANGELOG.md.
           awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --clobber
-          else
+          if ! assets=$(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null); then
             gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "Doomscroll Blocker $tag" --notes-file notes.md
+          elif ! grep -qxF "$apk" <<<"$assets"; then
+            # The release exists without its APK, e.g. after a failed upload.
+            gh release upload "$tag" "$apk"
+          else
+            echo "$tag is already published, its APK stays. Raise versionName for a new release."
           fi
       # Keeps the notes of every release in line with CHANGELOG.md, older ones included.
       - name: Sync release notes

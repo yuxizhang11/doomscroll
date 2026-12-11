@@ -17,6 +17,13 @@ class UpdaterTest {
     }
 
     @Test
+    fun threePartVersionIsNewerThanTheTwoPartOneBeforeIt() {
+        // Installed 1.28 apps have to be offered 1.29.0.
+        assertTrue(Updater.isNewer("1.29.0", "1.28"))
+        assertFalse(Updater.isNewer("1.28", "1.29.0"))
+    }
+
+    @Test
     fun sameVersionIsNotNewer() {
         assertFalse(Updater.isNewer("1.28", "1.28"))
         assertFalse(Updater.isNewer("1.28.0", "1.28"))
