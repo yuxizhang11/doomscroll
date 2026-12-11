@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.1
+
+- Nach einer Porno-Sperre bleibt der Browser offen und lädt die Google-Startseite; die Google-App startet neu.
+- Behoben: Nach einer Sperre wurdest du beim Wiederöffnen immer wieder aus der App geworfen.
+- Behoben: In neuen Firefox-Versionen werden gesperrte Seiten wieder erkannt.
+
 ## 1.29.0
 
 - Läuft der Blocker nicht, obwohl er eingeschaltet ist, zeigt die App „AUS“ und erklärt, wie du ihn wieder startest.
