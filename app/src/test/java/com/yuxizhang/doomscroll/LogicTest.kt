@@ -126,6 +126,34 @@ class AdultFilterTest {
     }
 }
 
+/** Leaving a blocked page must keep the browser usable without ever leaving porn in front. */
+class LeaveBlockedPageTest {
+
+    private val chrome = "com.android.chrome"
+
+    @Test
+    fun backIsEnoughOnlyOnAHarmlessPageOfTheSameBrowser() {
+        assertFalse(AdultFilter.backWasNotEnough(chrome, chrome, "en.wikipedia.org/wiki/Bird", emptySet()))
+        assertTrue(AdultFilter.backWasNotEnough(chrome, chrome, "example.com/?q=porn", emptySet()))
+        assertTrue(AdultFilter.backWasNotEnough(chrome, chrome, "example.com/?q=deepfake", setOf("deepfake")))
+        // Back closed the browser: it has to come back, on a harmless page.
+        assertTrue(AdultFilter.backWasNotEnough(chrome, "com.android.launcher", null, emptySet()))
+        assertTrue(AdultFilter.backWasNotEnough(chrome, null, null, emptySet()))
+    }
+
+    @Test
+    fun onlyAppsReadAsAWholeNeedTheRestartCooldown() {
+        assertTrue(AdultFilter.readsWholeScreen(AdultFilter.GOOGLE_APP))
+        assertTrue(AdultFilter.readsWholeScreen("com.heytap.browser"))
+        assertFalse(AdultFilter.readsWholeScreen(chrome))
+    }
+
+    @Test
+    fun theNeutralPageIsNeverBlockedItself() {
+        assertFalse(AdultFilter.isPorn(AdultFilter.NEUTRAL_PAGE))
+    }
+}
+
 class TargetAppTest {
 
     @Test
