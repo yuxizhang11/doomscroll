@@ -32,6 +32,17 @@ class UpdaterTest {
     }
 }
 
+/** The settings keep listing a crashed blocker, so only a bound one counts as on. */
+class ServiceStateTest {
+
+    @Test
+    fun listedButNotBoundIsStuck() {
+        assertEquals(ServiceState.STUCK, ServiceState.of(listed = true, bound = false))
+        assertEquals(ServiceState.ON, ServiceState.of(listed = true, bound = true))
+        assertEquals(ServiceState.OFF, ServiceState.of(listed = false, bound = false))
+    }
+}
+
 /** Quiet hours run past midnight; this is the part of the time logic that needs no clock. */
 class QuietWindowTest {
 
