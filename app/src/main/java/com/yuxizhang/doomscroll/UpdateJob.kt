@@ -22,7 +22,8 @@ import android.provider.Settings
 class UpdateJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
-        // Wait first: right after boot or an update the system may still be starting the blocker.
+        // A blocker that seems dead gets a moment: right after boot or an update the system may still be starting it.
+        val grace = if (BlockerService.state(this) == ServiceState.STUCK) BIND_GRACE_MS else 0L
         Handler(Looper.getMainLooper()).postDelayed({
             if (BlockerService.state(this) == ServiceState.STUCK) notifyBlockerOff(this)
             // With the notification off the background lookup would only cost data and battery;
@@ -35,7 +36,7 @@ class UpdateJob : JobService() {
                     jobFinished(params, false)
                 }
             }
-        }, BIND_GRACE_MS)
+        }, grace)
         return true
     }
 

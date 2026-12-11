@@ -78,8 +78,6 @@ class MainActivity : MotionActivity() {
         ui = Ui(this)
         ui.styleWindow(this)
         stuckConfirmed = false
-        window.decorView.removeCallbacks(confirmStuck)
-        window.decorView.postDelayed(confirmStuck, BIND_GRACE_MS)
         if (!store.setupDone) {
             if (setupStep == 0) startSetup()
             renderSetup()
@@ -390,6 +388,10 @@ class MainActivity : MotionActivity() {
         val state = BlockerService.state(this)
         val checking = state == ServiceState.STUCK && !stuckConfirmed
         val stuck = state == ServiceState.STUCK && !checking
+        if (checking) {
+            window.decorView.removeCallbacks(confirmStuck)
+            window.decorView.postDelayed(confirmStuck, BIND_GRACE_MS)
+        }
         val exempt = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         val pill = when {
             state == ServiceState.ON -> ui.pill("AN", ui.successSoft, ui.success)
