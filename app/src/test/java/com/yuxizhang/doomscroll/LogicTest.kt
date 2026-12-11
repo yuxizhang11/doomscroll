@@ -120,6 +120,16 @@ class AdultFilterTest {
     }
 
     @Test
+    fun firefoxDescriptionGivesTheBareAddress() {
+        // A listed domain without a path only matches once the hint after it is gone.
+        val address = AdultFilter.addressFromDescription(" beeg.com. Search or enter address")
+        assertEquals("beeg.com", address)
+        assertTrue(AdultFilter.isPorn(address))
+        assertEquals("best xxx site", AdultFilter.addressFromDescription(" best xxx site. Suche oder Adresse"))
+        assertEquals("example.com/?q=1", AdultFilter.addressFromDescription("example.com/?q=1"))
+    }
+
+    @Test
     fun ownWordsAreMatchedLikeKeywords() {
         assertFalse(AdultFilter.isPorn("deepfake tutorial"))
         assertTrue(AdultFilter.isPorn("Deepfake tutorial", setOf("deepfake")))

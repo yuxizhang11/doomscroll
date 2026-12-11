@@ -86,6 +86,9 @@ object AdultFilter {
 
     private const val MAX_DEPTH = 40
 
+    /** Firefox's Compose toolbar: the address is only in this element's screen-reader description. */
+    private const val FIREFOX_URL_BOX = "ADDRESSBAR_URL_BOX"
+
     fun isBrowser(pkg: CharSequence?): Boolean = pkg != null && pkg.toString() in BROWSERS
 
     /**
@@ -115,10 +118,16 @@ object AdultFilter {
         val cls = node.className?.toString().orEmpty()
         if ("WebView" in cls || "GeckoView" in cls || depth > MAX_DEPTH) return
         node.text?.let { out.append(it).append('\n') }
+        if (node.viewIdResourceName == FIREFOX_URL_BOX) {
+            node.contentDescription?.let { out.append(addressFromDescription(it.toString())).append('\n') }
+        }
         for (i in 0 until node.childCount) {
             node.getChild(i)?.let { collectChromeText(it, out, depth + 1) }
         }
     }
+
+    /** " example.com/page. Search or enter address" without the hint that follows the address. */
+    fun addressFromDescription(description: String): String = description.substringBeforeLast(". ").trim()
 
     /** True for apps without a known address bar: all their text is read, not just the address. */
     fun readsWholeScreen(pkg: String): Boolean = BROWSERS[pkg].isNullOrEmpty()
