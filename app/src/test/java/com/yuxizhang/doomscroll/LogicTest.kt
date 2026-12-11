@@ -142,6 +142,13 @@ class LeaveBlockedPageTest {
     }
 
     @Test
+    fun onlyAppsReadAsAWholeNeedTheRestartCooldown() {
+        assertTrue(AdultFilter.readsWholeScreen(AdultFilter.GOOGLE_APP))
+        assertTrue(AdultFilter.readsWholeScreen("com.heytap.browser"))
+        assertFalse(AdultFilter.readsWholeScreen(chrome))
+    }
+
+    @Test
     fun theNeutralPageIsNeverBlockedItself() {
         assertFalse(AdultFilter.isPorn(AdultFilter.NEUTRAL_PAGE))
     }
