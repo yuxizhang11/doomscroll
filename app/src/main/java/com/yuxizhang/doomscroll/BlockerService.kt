@@ -72,6 +72,9 @@ class BlockerService : AccessibilityService() {
     /** True while a blocked page is being left, so its remaining events don't press Back again. */
     private var leavingPorn = false
     private var lateCloseCheck: Runnable? = null
+    private var lastPornBlockAt = 0L
+    /** The current block follows another one so closely that restarting the app could loop. */
+    private var repeatedBlock = false
     private val checkBrowser = Runnable {
         browserCheckPending = false
         onBrowserMaybeChanged()
@@ -196,11 +199,13 @@ class BlockerService : AccessibilityService() {
             }
             field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, empty)
             showOverlay("Diese Suche ist gesperrt")
+            noteBlock(pkg)
             leaveBlocked(pkg, words)
             return true
         }
         if (address == null || !AdultFilter.isPorn(address, words)) return false
         showOverlay("Diese Seite ist gesperrt")
+        noteBlock(pkg)
         leavingPorn = true
         performGlobalAction(GLOBAL_ACTION_BACK)
         handler.postDelayed({
@@ -220,6 +225,14 @@ class BlockerService : AccessibilityService() {
         return true
     }
 
+    // Where the whole screen is read, the start page itself can match (a news headline), and
+    // restarting it would then repeat on its own.
+    private fun noteBlock(pkg: String) {
+        val now = SystemClock.elapsedRealtime()
+        repeatedBlock = AdultFilter.readsWholeScreen(pkg) && now - lastPornBlockAt < START_PAGE_COOLDOWN_MS
+        lastPornBlockAt = now
+    }
+
     /**
      * Keeps [pkg] usable after a block: a browser gets a harmless page on top, the Google app
      * restarts on its start screen. If that fails, or the blocked content is still in front
@@ -227,7 +240,9 @@ class BlockerService : AccessibilityService() {
      */
     private fun leaveBlocked(pkg: String, words: Set<String>) {
         leavingPorn = true
-        val intent = if (pkg == AdultFilter.GOOGLE_APP) {
+        val intent = if (repeatedBlock) {
+            null
+        } else if (pkg == AdultFilter.GOOGLE_APP) {
             // Its start screen lacks CATEGORY_DEFAULT, so the implicit intent of openStartPage finds nothing.
             packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         } else {

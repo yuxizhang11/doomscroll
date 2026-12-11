@@ -120,6 +120,9 @@ object AdultFilter {
         }
     }
 
+    /** True for apps without a known address bar: all their text is read, not just the address. */
+    fun readsWholeScreen(pkg: String): Boolean = BROWSERS[pkg].isNullOrEmpty()
+
     /** After Back: true when it closed [browser] (another app is in [front]) or porn still shows. */
     fun backWasNotEnough(browser: String, front: CharSequence?, address: String?, ownWords: Set<String>): Boolean =
         front?.toString() != browser || (address != null && isPorn(address, ownWords))
