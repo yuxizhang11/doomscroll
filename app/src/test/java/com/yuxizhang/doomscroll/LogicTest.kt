@@ -17,6 +17,13 @@ class UpdaterTest {
     }
 
     @Test
+    fun threePartVersionIsNewerThanTheTwoPartOneBeforeIt() {
+        // Installed 1.28 apps have to be offered 1.29.0.
+        assertTrue(Updater.isNewer("1.29.0", "1.28"))
+        assertFalse(Updater.isNewer("1.28", "1.29.0"))
+    }
+
+    @Test
     fun sameVersionIsNotNewer() {
         assertFalse(Updater.isNewer("1.28", "1.28"))
         assertFalse(Updater.isNewer("1.28.0", "1.28"))
@@ -29,6 +36,17 @@ class UpdaterTest {
         // Unreadable parts count as 0 instead of crashing the check.
         assertFalse(Updater.isNewer("abc", "1.0"))
         assertTrue(Updater.isNewer("1.1", "x"))
+    }
+}
+
+/** The settings keep listing a crashed blocker, so only a bound one counts as on. */
+class ServiceStateTest {
+
+    @Test
+    fun listedButNotBoundIsStuck() {
+        assertEquals(ServiceState.STUCK, ServiceState.of(listed = true, bound = false))
+        assertEquals(ServiceState.ON, ServiceState.of(listed = true, bound = true))
+        assertEquals(ServiceState.OFF, ServiceState.of(listed = false, bound = false))
     }
 }
 

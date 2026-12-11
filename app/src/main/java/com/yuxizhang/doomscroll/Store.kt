@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 /** Hints and notifications that can each be switched off; all are on by default. */
 enum class Hint(val key: String, val label: String, val detail: String) {
     REMAINING("hint_remaining", "Restzeit beim Öffnen", "Kurz „Noch X Minuten“, wenn du Reels oder Shorts öffnest."),
+    BLOCKER_OFF_NOTIFICATION("hint_blocker_off_notification", "Warnung „Blocker ist aus“", "Meldung auf dem Handy, wenn der Blocker eingeschaltet ist, aber nicht mehr läuft."),
     UPDATE_NOTIFICATION("hint_update_notification", "Update-Benachrichtigung", "Meldung auf dem Handy, sobald eine neue Version da ist."),
     UPDATE_POPUP("hint_update_popup", "Update-Popup", "Fragt beim Öffnen der App, ob das Update installiert werden soll."),
     WHATS_NEW("hint_whats_new", "Was ist neu", "Zeigt nach einem Update kurz die Änderungen."),

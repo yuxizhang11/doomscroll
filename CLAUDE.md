@@ -12,7 +12,7 @@ Android-App (Kotlin, reine Framework-Views, kein AndroidX, kein Compose). Zählt
   - `MainActivity.kt`: Einstellungen, Einführung, Heute-Anzeige. `UnlockActivity.kt`: Satz oder 20 Zeichen abtippen zum Lockern.
   - `Ui.kt`: kleines Design-System aus Framework-Views (Farben, Karten, Knöpfe). `AdminReceiver.kt`: Geräteadmin ohne Rechte.
   - `Motion.kt`: Animationsschalter (`motion_on`, `motion_reduce` in `Store.kt`, Systemwert Animationsskala); Ripple, Schalter, Dialoge, Seitenwechsel und das Hinweis-Overlay fragen hier den Modus ab. Neue Animationen nur über `Motion`.
-  - `Updater.kt`, `UpdateJob.kt`: Update-Suche über die GitHub-Releases, Installation, Benachrichtigung. `Changelog.kt`: Änderungen in der App.
+  - `Updater.kt`, `UpdateJob.kt`: Update-Suche über die GitHub-Releases, Installation, Benachrichtigung. Der Job warnt auch, wenn der Dienst eingeschaltet, aber nicht gebunden ist; ob er läuft, immer über `BlockerService.state` fragen, nie nur über die Systemeinstellung. `Changelog.kt`: Änderungen in der App.
 - `app/src/test/`: JVM-Unit-Tests der Logik (Versionsvergleich, Ruhezeit-Fenster, Porno-Filter, Erkennung per Adresse, Backup-Lesen, Animationsmodus, Changelog).
 - `app/src/main/res/xml/accessibility_config.xml`: Paketliste des Service, muss zu `TargetApp`, `AdultFilter.BROWSERS` und `Guard.PACKAGES` passen.
 - `CHANGELOG.md` und `Changelog.kt` müssen gleich bleiben, `TESTLISTE.md` hat pro Release einen Abschnitt.
@@ -34,4 +34,5 @@ Android-App (Kotlin, reine Framework-Views, kein AndroidX, kein Compose). Zählt
 - Desktop: Releases tragen den Tag `desktop-vX.Y.Z` und müssen mit `--latest=false` angelegt werden, weil `Updater.kt` der Handy-App `/releases/latest` abfragt. Lokaler Installer-Build mit `cd desktop && npm run dist` (electron-builder, NSIS, unsigniert); noch keine CI und kein Release für `desktop/`.
 
 - Version steht in `app/build.gradle.kts` (`versionName`, `versionCode`), Release-Notes sind der Abschnitt in `CHANGELOG.md`, dazu `Changelog.kt` und `TESTLISTE.md`.
+- Ein Push auf `main` veröffentlicht nur eine neue `versionName`; `build.yml` ersetzt nie die APK eines bestehenden Releases (sonst bekämen installierte Apps den Stand nie angeboten).
 - Releases laufen nach den Regeln in `C:\Claude\CLAUDE.md` (erst Rückfrage, dann bauen). Die APK wird mit dem festen Schlüssel signiert, sonst lässt sie sich nicht über die installierte App installieren.
