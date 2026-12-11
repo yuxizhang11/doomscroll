@@ -3,6 +3,18 @@
 Pro Release ein Abschnitt. Vor dem Merge auf einem echten Android-Handy abhaken, neueste Version oben.
 Immer mitprüfen: App startet, Blocker läuft nach Neustart weiter, Update über die alte Version behält die Einstellungen.
 
+## 1.29.1
+
+Als Sperrwort dient `porn` in der Adresse der harmlosen Seite `example.com` (kein eigenes Wort anlegen, das bleibt dauerhaft).
+
+- [ ] Update über 1.29.0 behält die Einstellungen; der Blocker läuft danach (sonst in den Bedienungshilfen aus- und wieder einschalten).
+- [ ] Firefox: `example.com/?q=porn` öffnen: die Google-Startseite erscheint, Firefox bleibt offen.
+- [ ] Firefox danach zweimal schließen und neu öffnen: kein Rauswurf.
+- [ ] Firefox: `porn` in die Adresszeile tippen: Das Feld wird geleert, Firefox bleibt offen.
+- [ ] Firefox: Tab-Übersicht und Startseite („Fortfahren“) nach einer Sperre öffnen: kein Rauswurf aus Firefox.
+- [ ] Chrome: `example.com/?q=porn` öffnen: Google-Startseite, Chrome bleibt offen.
+- [ ] Google-App: nach `porn` suchen: Die App startet neu und bleibt bedienbar.
+
 ## Desktop 0.1.0 (Windows, noch ohne Release)
 
 Auf einem echten Windows-PC mit `cd desktop && npm start`; `npm test` läuft vorher grün.
