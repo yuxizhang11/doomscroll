@@ -11,21 +11,31 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 
 /**
- * Looks for a new version a few times a day, also while the app is closed,
- * and shows a notification once per new version.
+ * A few times a day, also while the app is closed: warns when the blocker has stopped running,
+ * and looks for a new version, which is announced once.
  */
 class UpdateJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
-        // With the notification off the background lookup would only cost data and battery;
-        // the app still checks when it is opened.
-        if (!Store.get(this).isOn(Hint.UPDATE_NOTIFICATION)) return false
-        Updater.check(this) { result ->
-            result.getOrNull()?.let { notifyOnce(this, it) }
-            jobFinished(params, false)
-        }
+        // Wait first: right after boot or an update the system may still be starting the blocker.
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (BlockerService.state(this) == ServiceState.STUCK) notifyBlockerOff(this)
+            // With the notification off the background lookup would only cost data and battery;
+            // the app still checks when it is opened.
+            if (!Store.get(this).isOn(Hint.UPDATE_NOTIFICATION)) {
+                jobFinished(params, false)
+            } else {
+                Updater.check(this) { result ->
+                    result.getOrNull()?.let { notifyOnce(this, it) }
+                    jobFinished(params, false)
+                }
+            }
+        }, BIND_GRACE_MS)
         return true
     }
 
@@ -36,6 +46,38 @@ class UpdateJob : JobService() {
         private const val CHANNEL = "updates"
         private const val NOTIFICATION_ID = 1
         private const val INTERVAL_MS = 6 * 60 * 60 * 1000L
+        private const val BLOCKER_CHANNEL = "blocker_off"
+        private const val BLOCKER_NOTIFICATION_ID = 2
+        private const val BIND_GRACE_MS = 15_000L
+
+        private fun notifyBlockerOff(context: Context) {
+            if (!Store.get(context).isOn(Hint.BLOCKER_OFF_NOTIFICATION)) return
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (!manager.areNotificationsEnabled()) return
+            manager.createNotificationChannel(
+                NotificationChannel(BLOCKER_CHANNEL, "Blocker ist aus", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+            val open = PendingIntent.getActivity(
+                context, 0,
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+            val text = "Schalte „Doomscroll Blocker“ in den Bedienungshilfen aus und wieder ein."
+            val notification = Notification.Builder(context, BLOCKER_CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle("Blocker ist aus")
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                // Checked every few hours: a warning that is still showing does not ring again.
+                .setOnlyAlertOnce(true)
+                .build()
+            manager.notify(BLOCKER_NOTIFICATION_ID, notification)
+        }
+
+        fun cancelBlockerOff(context: Context) =
+            context.getSystemService(NotificationManager::class.java).cancel(BLOCKER_NOTIFICATION_ID)
 
         /** Safe to call often; an already scheduled job is left alone. */
         fun schedule(context: Context) {

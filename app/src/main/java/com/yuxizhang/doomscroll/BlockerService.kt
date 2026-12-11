@@ -1,7 +1,9 @@
 package com.yuxizhang.doomscroll
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -12,13 +14,29 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
+
+/** STUCK: switched on in the settings, but the system does not run it (crashed or killed). */
+enum class ServiceState {
+    ON, OFF, STUCK;
+
+    companion object {
+        /** [bound] wins: the setting alone keeps listing a service that is dead. */
+        fun of(listed: Boolean, bound: Boolean): ServiceState = when {
+            bound -> ON
+            listed -> STUCK
+            else -> OFF
+        }
+    }
+}
 
 /**
  * Watches the short-video apps through the accessibility API, the address bar of common
@@ -95,6 +113,7 @@ class BlockerService : AccessibilityService() {
     override fun onServiceConnected() {
         store = Store.get(this)
         UpdateJob.schedule(this)
+        UpdateJob.cancelBlockerOff(this)
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenOff, filter, Context.RECEIVER_EXPORTED)
@@ -379,6 +398,18 @@ class BlockerService : AccessibilityService() {
     }
 
     companion object {
+        /** Whether the system really runs the blocker. Right after a start it may still be STUCK for a moment. */
+        fun state(context: Context): ServiceState {
+            val me = ComponentName(context, BlockerService::class.java)
+            val listed = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                ?.split(':')?.any { ComponentName.unflattenFromString(it) == me } == true
+            // This list holds only bound services, so a crashed one is missing from it.
+            val bound = context.getSystemService(AccessibilityManager::class.java)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { ComponentName.unflattenFromString(it.id) == me }
+            return ServiceState.of(listed, bound)
+        }
+
         private const val DEBOUNCE_MS = 150L
         private const val SCREEN_MAX_WAIT_MS = 300L
         private const val BROWSER_CHECK_MS = 500L
