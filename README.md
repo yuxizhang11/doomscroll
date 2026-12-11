@@ -27,7 +27,7 @@ Vor jedem Release die Punkte in [`TESTLISTE.md`](TESTLISTE.md) auf dem Handy abh
 
 **Mit Android Studio:** Projekt öffnen, Handy per USB (USB-Debugging an) verbinden, ▶ Run.
 
-**Fertige APK:** Unter [Releases](../../releases/latest) die Datei `doomscroll-blocker-vX.Y.apk` aufs Handy laden und öffnen. Jeder Stand auf `main` landet dort automatisch; ein neues Release entsteht, wenn `versionName` in `app/build.gradle.kts` erhöht wird.
+**Fertige APK:** Unter [Releases](../../releases/latest) die Datei `doomscroll-blocker-vX.Y.Z.apk` aufs Handy laden und öffnen. Ein neues Release entsteht automatisch, wenn `versionName` in `app/build.gradle.kts` auf `main` erhöht wird; die APK eines veröffentlichten Releases wird nie ersetzt.
 
 Danach:
 1. App öffnen und auf **Bedienungshilfen öffnen** tippen.

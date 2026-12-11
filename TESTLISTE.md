@@ -37,6 +37,15 @@ Installer (`cd desktop && npm run dist`, unsigniert):
 - [ ] Installieren über eine ältere Fassung behält Limits und Verlauf.
 - [ ] Deinstallieren (Windows-Einstellungen, Apps) entfernt Programmordner und Verknüpfungen; der Autostart-Eintrag verschwindet ebenfalls (Task-Manager, Autostart-Apps). Limits und Verlauf bleiben in `%APPDATA%\doomscroll-desktop` erhalten, damit Deinstallieren das Limit nicht zurücksetzt.
 
+## 1.29.0
+
+- [ ] Update über 1.28: Popup „Version 1.29.0 ist da“, Installation klappt, Einstellungen und Verlauf bleiben, Blocker bleibt an.
+- [ ] Nach dem Einschalten und nach einem Neustart erscheint kein „Blocker ist aus“.
+- [ ] Ausgefallener Dienst: App zeigt „AUS“ mit Anleitung, die Benachrichtigung kommt (etwa alle 6 Stunden, nur mit Netz).
+- [ ] „Akku-Optimierung ausschalten“ zeigt den Dialog, und der Schutz vor Abschalten schließt ihn nicht.
+- [ ] Die Karte „Im Hintergrund laufen lassen“ verschwindet nach „Zulassen“.
+- [ ] „Darstellung“: Animationen aus lässt Hinweise und Seitenwechsel springen.
+
 ## 1.28
 
 - [ ] Porno-Blocker: Schalter steht auf „an“ und lässt sich nicht antippen, kein Code-Feld, kein „Heute aufheben“.
