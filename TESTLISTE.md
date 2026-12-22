@@ -3,6 +3,18 @@
 Pro Release ein Abschnitt. Vor dem Merge auf einem echten Android-Handy abhaken, neueste Version oben.
 Immer mitprüfen: App startet, Blocker läuft nach Neustart weiter, Update über die alte Version behält die Einstellungen.
 
+## 1.29.1
+
+Als Sperrwort dient `porn` in der Adresse der harmlosen Seite `example.com` (kein eigenes Wort anlegen, das bleibt dauerhaft).
+
+- [ ] Update über 1.29.0 behält die Einstellungen; der Blocker läuft danach (sonst in den Bedienungshilfen aus- und wieder einschalten).
+- [ ] Firefox: `example.com/?q=porn` öffnen: die Google-Startseite erscheint, Firefox bleibt offen.
+- [ ] Firefox danach zweimal schließen und neu öffnen: kein Rauswurf.
+- [ ] Firefox: `porn` in die Adresszeile tippen: Das Feld wird geleert, Firefox bleibt offen.
+- [ ] Firefox: Tab-Übersicht und Startseite („Fortfahren“) nach einer Sperre öffnen: kein Rauswurf aus Firefox.
+- [ ] Chrome: `example.com/?q=porn` öffnen: Google-Startseite, Chrome bleibt offen.
+- [ ] Google-App: nach `porn` suchen: Die App startet neu und bleibt bedienbar.
+
 ## Desktop 0.1.0 (Windows, noch ohne Release)
 
 Auf einem echten Windows-PC mit `cd desktop && npm start`; `npm test` läuft vorher grün.
@@ -24,6 +36,7 @@ Auf einem echten Windows-PC mit `cd desktop && npm start`; `npm test` läuft vor
 - [ ] „Detailseite der Erweiterung öffnen“ landet auf der Seite von „Doomscroll Blocker“; nach „In Inkognito zulassen“ (Edge: „In InPrivate zulassen“) steht „Private Fenster erlaubt“.
 - [ ] Update von der Fassung ohne feste Erweiterungs-ID: Die Erweiterung bekommt durch `key` eine neue ID. Prüfen, ob eine schon geladene Erweiterung weiterläuft oder entfernt und neu geladen werden muss, und ob der Status danach „verbunden“ zeigt (Code und die Erlaubnis für private Fenster gehen mit der alten ID verloren).
 - [ ] Chrome, Edge oder Brave schließen und neu starten: Die entpackte Erweiterung ist weiter geladen und meldet sich (Status „verbunden“). Zeigt der Browser „Erweiterungen im Entwicklermodus deaktivieren“, bleibt sie bei „nicht deaktivieren“ aktiv; wurde sie ausgeschaltet, zeigt die App nach etwa 90 Sekunden „Erweiterung fehlt“ (Hinweis, Reiter „Erweiterung“ mit dem Weg zurück).
+- [ ] Mit signierter `.xpi` in `desktop/firefox/`: Der Reiter „Erweiterung“ zeigt für Firefox „In Firefox installieren“; der Knopf öffnet die Nachfrage von Firefox (mit Angabe zu besuchten Seiten, ohne „nicht überprüft“ oder „beschädigt“). Nach „Hinzufügen“ meldet der Reiter „Erweiterung verbunden“, auch nach zweimaligem Neustart von Firefox. Dasselbe bei geschlossenem Firefox.
 - [ ] Nur mit signierter `.xpi` in `desktop/firefox/` (`npm run firefox:signieren`) und Setup „Für alle Benutzer“: Nach der Installation steht unter `HKLM\SOFTWARE\Policies\Mozilla\Firefox\Extensions\Install` ein Wert mit dem Pfad unter `resourcesirefox`; Firefox neu starten: `about:policies` zeigt die Richtlinie, `about:addons` die Erweiterung, sie bleibt nach weiteren Neustarts. Der Reiter „Erweiterung“ zeigt für Firefox die kurze Anleitung („Firefox neu starten“). Update über die alte Version lässt den Eintrag stehen, Deinstallieren entfernt genau diesen Wert (andere Werte im Schlüssel bleiben).
 - [ ] Dasselbe in Firefox (temporäres Add-on, `manifest.json` im Ordner wählen). Nach einem Neustart von Firefox ist das Add-on weg, der Reiter zeigt „Erweiterung fehlt“ und erklärt das.
 - [ ] Reiter „Erweiterung“, „Kopplung von Hand“: Code kopieren und in den Optionen der Erweiterung einfügen funktioniert weiter (zum Beispiel nach Entfernen von `HKCU\Software\Google\Chrome\NativeMessagingHosts\de.doomscroll.desktop`).
@@ -50,6 +63,15 @@ Installer (`cd desktop && npm run dist`, unsigniert):
 - [ ] Reiter „Erweiterung“ zeigt einen Pfad unter dem Installationsordner (`…\resources\extension`); dieser Ordner lässt sich in Chrome, Edge und Brave als „Entpackte Erweiterung“ laden, `manifest.json` in Firefox als temporäres Add-on.
 - [ ] Installieren über eine ältere Fassung behält Limits und Verlauf.
 - [ ] Deinstallieren (Windows-Einstellungen, Apps) entfernt Programmordner und Verknüpfungen; der Autostart-Eintrag verschwindet ebenfalls (Task-Manager, Autostart-Apps). Limits und Verlauf bleiben in `%APPDATA%\doomscroll-desktop` erhalten, damit Deinstallieren das Limit nicht zurücksetzt.
+
+## 1.29.0
+
+- [ ] Update über 1.28: Popup „Version 1.29.0 ist da“, Installation klappt, Einstellungen und Verlauf bleiben, Blocker bleibt an.
+- [ ] Nach dem Einschalten und nach einem Neustart erscheint kein „Blocker ist aus“.
+- [ ] Ausgefallener Dienst: App zeigt „AUS“ mit Anleitung, die Benachrichtigung kommt (etwa alle 6 Stunden, nur mit Netz).
+- [ ] „Akku-Optimierung ausschalten“ zeigt den Dialog, und der Schutz vor Abschalten schließt ihn nicht.
+- [ ] Die Karte „Im Hintergrund laufen lassen“ verschwindet nach „Zulassen“.
+- [ ] „Darstellung“: Animationen aus lässt Hinweise und Seitenwechsel springen.
 
 ## 1.28
 

@@ -1,7 +1,7 @@
 package com.yuxizhang.doomscroll
 
 import android.Manifest
-import android.app.Activity
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.app.admin.DevicePolicyManager
@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputFilter
@@ -26,7 +27,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Settings, today's usage, and the ways to lift a block for today. */
-class MainActivity : Activity() {
+class MainActivity : MotionActivity() {
 
     private lateinit var store: Store
     private lateinit var ui: Ui
@@ -54,6 +55,17 @@ class MainActivity : Activity() {
     private var installing = false
     private var updateHolder: LinearLayout? = null
 
+    /** A dead blocker is only reported after a moment, since the system may still be starting it. */
+    private var stuckConfirmed = false
+    private var statusHolder: LinearLayout? = null
+    private val confirmStuck = Runnable {
+        stuckConfirmed = true
+        statusHolder?.apply {
+            removeAllViews()
+            addView(statusSection())
+        }
+    }
+
     /** Keys of the folded sections that are open. */
     private val openSections = mutableSetOf<String>()
 
@@ -65,6 +77,7 @@ class MainActivity : Activity() {
         store = Store.get(this)
         ui = Ui(this)
         ui.styleWindow(this)
+        stuckConfirmed = false
         if (!store.setupDone) {
             if (setupStep == 0) startSetup()
             renderSetup()
@@ -75,6 +88,11 @@ class MainActivity : Activity() {
         if (!updateChecked) checkForUpdate()
         UpdateJob.schedule(this)
         if (!showWhatsNew()) askForNotifications()
+    }
+
+    override fun onPause() {
+        window.decorView.removeCallbacks(confirmStuck)
+        super.onPause()
     }
 
     /** After an update, shows once what changed since the version you had. True if shown. */
@@ -99,7 +117,8 @@ class MainActivity : Activity() {
             .setTitle(title)
             .setMessage(text)
             .setPositiveButton("Super", null)
-            .show()
+            .create()
+            .showFollowing(ui.motion)
     }
 
     private fun askForNotifications() {
@@ -135,7 +154,8 @@ class MainActivity : Activity() {
             .setMessage("Version ${release.version} ist da. Jetzt installieren?")
             .setPositiveButton("Installieren") { _, _ -> installUpdate() }
             .setNegativeButton("Später", null)
-            .show()
+            .create()
+            .showFollowing(ui.motion)
     }
 
     private fun startSetup() {
@@ -154,7 +174,7 @@ class MainActivity : Activity() {
                 ui.spacer(4f),
             )
             for (app in TargetApp.entries) {
-                val toggle = ui.switch(enabled.getValue(app)).apply {
+                val toggle = ui.switch(enabled.getValue(app), app.label).apply {
                     setOnCheckedChangeListener { _, on -> enabled[app] = on }
                 }
                 card.addView(ui.row(ui.label(app.label, 16f, ui.textColor, bold = true), toggle).apply {
@@ -307,11 +327,7 @@ class MainActivity : Activity() {
         setContentView(
             ui.page(
                 *listOfNotNull(
-                    ui.row(
-                        ui.label("Doomscroll Blocker", 24f, ui.textColor, bold = true),
-                        if (isServiceEnabled()) ui.pill("AN", ui.successSoft, ui.success) else ui.pill("AUS", ui.surface, ui.danger),
-                    ).apply { setPadding(0, 0, 0, ui.dp(14f)) },
-                    if (isServiceEnabled()) null else statusCard(),
+                    ui.column(statusSection()).also { statusHolder = it },
                     todayCard(),
                     section("week", weekCard()),
                     ui.column(limitsSection()).also { limitsHolder = it },
@@ -367,14 +383,71 @@ class MainActivity : Activity() {
         return section("updates", updateCard(), update?.let { "neu: ${it.version}" } ?: "v${Updater.currentVersion(this)}")
     }
 
-    /** Only shown while the blocker is off; when it runs, the header pill says so. */
+    /** The header with the blocker's state, and below it what to do so that it runs and keeps running. */
+    private fun statusSection(): View {
+        val state = BlockerService.state(this)
+        val checking = state == ServiceState.STUCK && !stuckConfirmed
+        val stuck = state == ServiceState.STUCK && !checking
+        if (checking) {
+            window.decorView.removeCallbacks(confirmStuck)
+            window.decorView.postDelayed(confirmStuck, BIND_GRACE_MS)
+        }
+        val exempt = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val pill = when {
+            state == ServiceState.ON -> ui.pill("AN", ui.successSoft, ui.success)
+            checking -> ui.pill("PRÜFE …", ui.surface, ui.muted)
+            else -> ui.pill("AUS", ui.surface, ui.danger)
+        }
+        // The margin a pill has inside cards would push it out of the header and cut it off.
+        (pill.layoutParams as LinearLayout.LayoutParams).topMargin = 0
+        return ui.column(
+            *listOfNotNull(
+                ui.row(ui.label("Doomscroll Blocker", 24f, ui.textColor, bold = true), pill)
+                    .apply { setPadding(0, 0, 0, ui.dp(14f)) },
+                if (state == ServiceState.OFF) statusCard() else null,
+                if (stuck) stuckCard() else null,
+                if (stuck || !exempt) backgroundCard(exempt) else null,
+            ).toTypedArray()
+        )
+    }
+
+    private fun accessibilityButton() = ui.primaryButton("Bedienungshilfen öffnen") {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun stuckCard(): View = ui.card(
+        ui.cardTitle("Blocker ist aus"),
+        ui.body("Er ist in den Bedienungshilfen eingeschaltet, läuft aber nicht. Schalte „Doomscroll Blocker“ dort aus und wieder ein.", ui.textColor),
+        accessibilityButton(),
+        color = ui.dangerSoft,
+    )
+
+    /** Phones that stop background apps stop the blocker too, so ask to be left alone. */
+    private fun backgroundCard(exempt: Boolean): View {
+        val card = ui.card(
+            ui.cardTitle("Im Hintergrund laufen lassen"),
+            ui.body("Sonst kann das Handy den Blocker beenden. Auf OnePlus, Oppo und Xiaomi zusätzlich in den App-Einstellungen „Hintergrundaktivität“ und „Automatischer Start“ erlauben (je nach Handy unter Akku oder Autostart).", ui.textColor),
+        )
+        if (!exempt) card.addView(ui.secondaryButton("Akku-Optimierung ausschalten") { requestBatteryExemption() })
+        card.addView(appSettingsButton())
+        return card
+    }
+
+    // The blocker has to survive in the background, and the app does not come from the Play Store.
+    @SuppressLint("BatteryLife")
+    private fun requestBatteryExemption() {
+        val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+        // Where the phone has no such dialog, its list of exceptions is the next best thing.
+        runCatching { startActivity(request) }
+            .onFailure { runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+    }
+
+    /** Only shown while the blocker is switched off; when it runs, the header pill says so. */
     private fun statusCard(): View {
         return ui.card(
             ui.cardTitle("Blocker ist aus"),
             ui.body("Schalte „Doomscroll Blocker“ in den Bedienungshilfen ein, damit gezählt und gesperrt wird.", ui.textColor),
-            ui.primaryButton("Bedienungshilfen öffnen") {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            },
+            accessibilityButton(),
             ui.body("Ist der Schalter ausgegraut, erlaube in den App-Einstellungen über ⋮ zuerst „Eingeschränkte Einstellungen zulassen“."),
             appSettingsButton(),
             color = ui.dangerSoft,
@@ -429,11 +502,11 @@ class MainActivity : Activity() {
                 TimePickerDialog(this, { _, h, m ->
                     set(h * 60 + m)
                     button.text = "$prefix ${clock(minute())}"
-                }, minute() / 60, minute() % 60, true).show()
+                }, minute() / 60, minute() % 60, true).showFollowing(ui.motion)
             }
             return button
         }
-        val toggle = ui.switch(quietEnabled).apply {
+        val toggle = ui.switch(quietEnabled, "Ruhezeiten").apply {
             setOnCheckedChangeListener { _, on -> quietEnabled = on }
         }
         return ui.card(
@@ -582,8 +655,7 @@ class MainActivity : Activity() {
     private fun hintsCard(): LinearLayout {
         val card = ui.card(ui.cardTitle("Hinweise"))
         for (hint in Hint.entries) {
-            val toggle = ui.switch(store.isOn(hint)).apply {
-                contentDescription = hint.label
+            val toggle = ui.switch(store.isOn(hint), hint.label).apply {
                 setOnCheckedChangeListener { _, checked -> store.setOn(hint, checked) }
             }
             card.addView(ui.row(ui.label(hint.label, 16f, ui.textColor, bold = true), toggle).apply {
@@ -598,6 +670,13 @@ class MainActivity : Activity() {
     /** Text size inside this app and its popups, on top of the phone's own font size. */
     private fun displayCard(): LinearLayout {
         val selected = TEXT_SIZES.indexOfFirst { it.second == store.textScalePercent }.coerceAtLeast(0)
+        val animations = ui.switch(store.motionOn, "Animationen").apply {
+            setOnCheckedChangeListener { _, on ->
+                store.motionOn = on
+                ui = Ui(this@MainActivity)
+                render()
+            }
+        }
         return ui.card(
             ui.cardTitle("Darstellung"),
             ui.body("Schriftgröße in dieser App und in den Hinweisen. Die Schriftgröße des Handys gilt zusätzlich."),
@@ -606,12 +685,23 @@ class MainActivity : Activity() {
                 ui = Ui(this)
                 render()
             },
+            ui.spacer(12f),
+            ui.label("Bewegung", 16f, ui.textColor, bold = true),
+            ui.row(ui.label("Animationen", 15f, ui.textColor), animations).apply { minimumHeight = ui.dp(48f) },
+            ui.body("Aus: alles springt sofort, auch Hinweise und Seitenwechsel."),
+            ui.label("Bewegung reduzieren", 15f, ui.textColor).apply { setPadding(0, ui.dp(8f), 0, ui.dp(6f)) },
+            ui.segmented(REDUCE_LABELS, Motion.REDUCE_VALUES.indexOf(store.motionReduce)) { i ->
+                store.motionReduce = Motion.REDUCE_VALUES[i]
+                ui = Ui(this)
+                render()
+            },
+            ui.body("„Wie Handy“ folgt der Animationsskala des Handys (bei „Animationen entfernen“ bleibt nur kurzes Überblenden). „An“ und „Aus“ gelten unabhängig vom Handy."),
         )
     }
 
     private fun adultCard(): LinearLayout {
         // Permanently on until the app is uninstalled: the switch is shown but cannot be flipped.
-        val toggle = ui.switch(true).apply { isEnabled = false }
+        val toggle = ui.switch(true, "Porno-Blocker, immer an").apply { isEnabled = false }
         val card = ui.card(
             ui.row(ui.cardTitle("Porno-Blocker"), toggle),
             ui.body("Sperrt pornografische Seiten in Chrome, Firefox, Samsung Internet, Brave, Edge, Opera und weiteren Browsern. Alle anderen Seiten bleiben offen. Immer an, bis die App deinstalliert wird."),
@@ -643,7 +733,7 @@ class MainActivity : Activity() {
      * the protection has to be lifted first, or the page would close right away.
      */
     private fun appSettingsButton(): View = ui.secondaryButton("App-Einstellungen öffnen") {
-        if (isServiceEnabled() && store.isProtectionActive()) {
+        if (BlockerService.state(this) == ServiceState.ON && store.isProtectionActive()) {
             startActivityForResult(UnlockActivity.intent(this, UnlockActivity.SCOPE_APP_SETTINGS), REQUEST_APP_SETTINGS)
         } else {
             openAppSettings()
@@ -799,12 +889,6 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Gespeichert", Toast.LENGTH_SHORT).show()
     }
 
-    private fun isServiceEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        val me = ComponentName(this, BlockerService::class.java)
-        return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
-    }
-
     private fun minutes(ms: Long): Long = ms / Store.MINUTE
 
     private fun clock(minuteOfDay: Int) = String.format(Locale.GERMAN, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60)
@@ -831,6 +915,7 @@ class MainActivity : Activity() {
         private const val REQUEST_EXPORT = 6
         private const val REQUEST_IMPORT = 7
         private const val MAX_BACKUP_BYTES = 1 shl 20
+        private const val BIND_GRACE_MS = 5_000L
 
         /** The version the update popup was shown for in this app start. */
         private var offeredVersion: String? = null
@@ -840,5 +925,6 @@ class MainActivity : Activity() {
         private const val STEP_MINUTES = 5
         private const val MAX_MINUTES = 600
         private val TEXT_SIZES = listOf("Normal" to 100, "Groß" to 115, "Sehr groß" to 130)
+        private val REDUCE_LABELS = listOf("Wie Handy", "An", "Aus")
     }
 }

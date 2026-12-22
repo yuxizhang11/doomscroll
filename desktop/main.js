@@ -148,10 +148,23 @@ function openBrowserPage(id, target) {
   const browser = installed.find((b) => b.id === id);
   const url = browsers.pageUrl(id, target, nm.EXTENSION_ID);
   if (!browser || !url) return { ok: false, message: 'Dieser Browser wurde nicht gefunden.' };
-  const child = spawn(browser.exe, [url], { detached: true, stdio: 'ignore' });
+  return startDetached(browser.exe, url);
+}
+
+function startDetached(exe, arg) {
+  const child = spawn(exe, [arg], { detached: true, stdio: 'ignore' });
   child.on('error', () => {});
   child.unref();
   return { ok: true };
+}
+
+/** Übergibt die beiliegende signierte Erweiterung an Firefox; Firefox fragt dann selbst nach. Pfad und Exe bestimmt die App. */
+function installFirefoxXpi() {
+  const firefox = installed.find((b) => b.id === 'firefox');
+  const xpi = firefoxPolicy.xpiPath(LOCATION);
+  if (!firefox) return { ok: false, message: 'Firefox wurde nicht gefunden.' };
+  if (!fs.existsSync(xpi)) return { ok: false, message: 'Die signierte Erweiterung liegt nicht bei.' };
+  return startDetached(firefox.exe, xpi);
 }
 
 // ---------- Zustand für die Oberfläche ----------
@@ -493,6 +506,7 @@ handle('token:copy', () => {
 
 // Einrichtung der Erweiterung: die Oberfläche nennt nur den Browser (aus fester Liste) und die Art der Seite.
 handle('browser:open', (id, target) => (typeof id === 'string' && (target === 'extensions' || target === 'details') ? openBrowserPage(id, target) : { ok: false }));
+handle('firefox:install', () => installFirefoxXpi());
 
 handle('extension:openFolder', async () => {
   const error = await shell.openPath(EXTENSION_DIR); // leerer Text = geklappt
