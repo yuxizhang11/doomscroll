@@ -99,6 +99,8 @@ async function run({ app, getWin, tray, getServer, token, port, store }) {
     // Einrichtung: Browser werden nur gelesen; ungültige Aufrufe starten nichts (echte Starts und die Zwischenablage bleiben ungetestet).
     check('browsersDetected', Array.isArray(vm.extension.browsers) && vm.extension.browsers.every((b) => ['chrome', 'edge', 'brave', 'firefox'].includes(b.id)), vm.extension.browsers.map((b) => b.id));
     check('firefoxXpiStateReported', typeof vm.extension.firefoxXpi?.present === 'boolean' && typeof vm.extension.firefoxXpi?.active === 'boolean', vm.extension.firefoxXpi);
+    // Nur ohne .xpi aufrufen: mit ihr würde der echte Firefox starten.
+    if (!vm.extension.firefoxXpi.present) check('firefoxInstallNeedsXpi', (await js('window.doomscroll.installFirefox()')).ok === false);
     check('extensionIdSet', /^[a-p]{32}$/.test(vm.extension.id));
     check('openBrowserRejectsUnknown', (await js("window.doomscroll.openBrowser('cmd', 'extensions')")).ok === false && (await js("window.doomscroll.openBrowser('chrome', 'file:///C:/Windows/notepad.exe')")).ok === false);
     check('needsSetupEndsWithConnection', vm.extension.needsSetup === false);

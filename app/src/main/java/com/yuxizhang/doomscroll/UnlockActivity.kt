@@ -1,6 +1,5 @@
 package com.yuxizhang.doomscroll
 
-import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -21,7 +20,7 @@ import java.security.SecureRandom
  * a long sentence for the short-video limits, 20 random characters for the porn blocker.
  * Pasting is switched off.
  */
-class UnlockActivity : Activity() {
+class UnlockActivity : MotionActivity() {
 
     private var challenge = ""
 

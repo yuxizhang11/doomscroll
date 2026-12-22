@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.29.1
+
+- Nach einer Porno-Sperre bleibt der Browser offen und lädt die Google-Startseite; die Google-App startet neu.
+- Behoben: Nach einer Sperre wurdest du beim Wiederöffnen immer wieder aus der App geworfen.
+- Behoben: In neuen Firefox-Versionen werden gesperrte Seiten wieder erkannt.
+
+## 1.29.0
+
+- Läuft der Blocker nicht, obwohl er eingeschaltet ist, zeigt die App „AUS“ und erklärt, wie du ihn wieder startest.
+- Neue Benachrichtigung „Blocker ist aus“, unter „Hinweise“ abschaltbar.
+- Neue Karte „Im Hintergrund laufen lassen“: Akku-Optimierung für den Blocker ausschalten.
+- Unter „Darstellung“: Animationen abschalten oder Bewegung reduzieren.
+- Alle Schalter haben jetzt Beschreibungen für TalkBack.
+- Behoben: Lief ein Video über Mitternacht, sperrte der alte Limit-Timer trotz neuem Tag.
+- Behoben: Bei abgeschalteter Update-Benachrichtigung sucht die App nicht mehr im Hintergrund.
+- Behoben: Ein abgebrochener Download hinterlässt keine halbe Installation mehr.
+- Behoben: Die Anzeige „AN/AUS“ oben wird nicht mehr abgeschnitten.
+- Hinweise und Titel ohne Emoji.
+- Für Android 16 angepasst.
+
 ## 1.28
 
 - Porno-Blocker: dauerhaft an bis zur Deinstallation, kein Ausschalten und keine Tages-Aufhebung mehr; eigene Wörter lassen sich nur noch hinzufügen.
