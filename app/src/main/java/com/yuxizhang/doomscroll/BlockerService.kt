@@ -1,24 +1,44 @@
 package com.yuxizhang.doomscroll
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Browser
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
+
+/** STUCK: switched on in the settings, but the system does not run it (crashed or killed). */
+enum class ServiceState {
+    ON, OFF, STUCK;
+
+    companion object {
+        /** [bound] wins: the setting alone keeps listing a service that is dead. */
+        fun of(listed: Boolean, bound: Boolean): ServiceState = when {
+            bound -> ON
+            listed -> STUCK
+            else -> OFF
+        }
+    }
+}
 
 /**
  * Watches the short-video apps through the accessibility API, the address bar of common
@@ -49,12 +69,18 @@ class BlockerService : AccessibilityService() {
         onScreenMaybeChanged()
     }
     private var browserCheckPending = false
+    /** True while a blocked page is being left, so its remaining events don't press Back again. */
+    private var leavingPorn = false
+    private var lateCloseCheck: Runnable? = null
+    private var lastPornBlockAt = 0L
+    /** The current block follows another one so closely that restarting the app could loop. */
+    private var repeatedBlock = false
     private val checkBrowser = Runnable {
         browserCheckPending = false
         onBrowserMaybeChanged()
     }
     private val checkGuard = Runnable { onSettingsMaybeChanged() }
-    private val hideOverlay = Runnable { removeOverlay() }
+    private val hideOverlay = Runnable { fadeOutOverlay() }
 
     private var pollTicks = 0
     private val poll = object : Runnable {
@@ -95,6 +121,7 @@ class BlockerService : AccessibilityService() {
     override fun onServiceConnected() {
         store = Store.get(this)
         UpdateJob.schedule(this)
+        UpdateJob.cancelBlockerOff(this)
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenOff, filter, Context.RECEIVER_EXPORTED)
@@ -160,8 +187,10 @@ class BlockerService : AccessibilityService() {
 
     /** Returns true when it stepped in. */
     private fun blockPorn(root: AccessibilityNodeInfo, address: String?): Boolean {
-        // Typing a porn word or site is stopped right away: the field is emptied and you
-        // are sent to the home screen before anything loads.
+        if (leavingPorn) return true
+        val pkg = root.packageName?.toString() ?: return false
+        // Typing a porn word or site is stopped right away: the field is emptied and the
+        // browser is moved to a harmless page before anything loads.
         val words = store.adultWords
         val field = AdultFilter.typingField(root)
         if (field != null && AdultFilter.isPorn(field.text?.toString().orEmpty(), words)) {
@@ -170,20 +199,86 @@ class BlockerService : AccessibilityService() {
             }
             field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, empty)
             showOverlay("Diese Suche ist gesperrt")
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            noteBlock(pkg)
+            leaveBlocked(pkg, words)
             return true
         }
         if (address == null || !AdultFilter.isPorn(address, words)) return false
-        val pkg = root.packageName
         showOverlay("Diese Seite ist gesperrt")
+        noteBlock(pkg)
+        leavingPorn = true
         performGlobalAction(GLOBAL_ACTION_BACK)
         handler.postDelayed({
             val now = rootInActiveWindow
-            val still = now != null && now.packageName == pkg &&
-                AdultFilter.currentAddress(now)?.let { AdultFilter.isPorn(it, words) } == true
-            if (still) performGlobalAction(GLOBAL_ACTION_HOME)
+            val shown = now?.let(AdultFilter::currentAddress)
+            if (AdultFilter.backWasNotEnough(pkg, now?.packageName, shown, words)) {
+                leaveBlocked(pkg, words)
+            } else {
+                leavingPorn = false
+            }
         }, RETRY_MS)
+        // Back on a tab another app opened shows the tab below first and only then closes the browser.
+        dropLateCloseCheck()
+        lateCloseCheck = Runnable {
+            if (rootInActiveWindow?.packageName?.toString() != pkg) leaveBlocked(pkg, words)
+        }.also { handler.postDelayed(it, LATE_CLOSE_MS) }
         return true
+    }
+
+    // Where the whole screen is read, the start page itself can match (a news headline), and
+    // restarting it would then repeat on its own.
+    private fun noteBlock(pkg: String) {
+        val now = SystemClock.elapsedRealtime()
+        repeatedBlock = AdultFilter.readsWholeScreen(pkg) && now - lastPornBlockAt < START_PAGE_COOLDOWN_MS
+        lastPornBlockAt = now
+    }
+
+    /**
+     * Keeps [pkg] usable after a block: a browser gets a harmless page on top, the Google app
+     * restarts on its start screen. If that fails, or the blocked content is still in front
+     * afterwards, you are sent to the home screen.
+     */
+    private fun leaveBlocked(pkg: String, words: Set<String>) {
+        leavingPorn = true
+        val intent = if (repeatedBlock) {
+            null
+        } else if (pkg == AdultFilter.GOOGLE_APP) {
+            // Its start screen lacks CATEGORY_DEFAULT, so the implicit intent of openStartPage finds nothing.
+            packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        } else {
+            // The application id lets browsers reuse this tab for the next block.
+            Intent(Intent.ACTION_VIEW, Uri.parse(AdultFilter.NEUTRAL_PAGE)).setPackage(pkg)
+                .putExtra(Browser.EXTRA_APPLICATION_ID, packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (intent == null || runCatching { startActivity(intent) }.isFailure) {
+            giveUpToHome()
+            leavingPorn = false
+            return
+        }
+        handler.postDelayed({
+            leavingPorn = false
+            val now = rootInActiveWindow
+            if (now != null && now.packageName?.toString() == pkg && showsPorn(now, words)) {
+                giveUpToHome()
+            }
+        }, LEAVE_MS)
+    }
+
+    /** Home on purpose: the late check must not bring the browser back after this. */
+    private fun giveUpToHome() {
+        dropLateCloseCheck()
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    private fun dropLateCloseCheck() {
+        lateCloseCheck?.let(handler::removeCallbacks)
+        lateCloseCheck = null
+    }
+
+    private fun showsPorn(root: AccessibilityNodeInfo, words: Set<String>): Boolean {
+        val typed = AdultFilter.typingField(root)?.text?.toString()
+        return listOfNotNull(typed, AdultFilter.currentAddress(root)).any { AdultFilter.isPorn(it, words) }
     }
 
     private fun onSettingsMaybeChanged() {
@@ -351,27 +446,56 @@ class BlockerService : AccessibilityService() {
                 gravity = Gravity.CENTER
             }
         }
+        val mode = Motion.mode(this, store)
+        val fadeIn = Motion.fadeInMs(mode)
+        if (fadeIn > 0) view.alpha = 0f
         runCatching {
             wm.addView(view, params)
             overlay = view
+            if (fadeIn > 0) view.animate().alpha(1f).setDuration(fadeIn).start()
             handler.postDelayed(hideOverlay, OVERLAY_MS)
         }
+    }
+
+    /** Ends the hint on its own timer: a short fade, or at once when motion is calm or off. */
+    private fun fadeOutOverlay() {
+        val view = overlay ?: return
+        val fadeOut = Motion.fadeOutMs(Motion.mode(this, store))
+        if (fadeOut == 0L) return removeOverlay()
+        view.animate().alpha(0f).setDuration(fadeOut).withEndAction { if (overlay === view) removeOverlay() }.start()
     }
 
     private fun removeOverlay() {
         handler.removeCallbacks(hideOverlay)
         val view = overlay ?: return
         overlay = null
+        view.animate().cancel()
         runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(view) }
     }
 
     companion object {
+        /** Whether the system really runs the blocker. Right after a start it may still be STUCK for a moment. */
+        fun state(context: Context): ServiceState {
+            val me = ComponentName(context, BlockerService::class.java)
+            val listed = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                ?.split(':')?.any { ComponentName.unflattenFromString(it) == me } == true
+            // This list holds only bound services, so a crashed one is missing from it.
+            val bound = context.getSystemService(AccessibilityManager::class.java)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { ComponentName.unflattenFromString(it.id) == me }
+            return ServiceState.of(listed, bound)
+        }
+
         private const val DEBOUNCE_MS = 150L
         private const val SCREEN_MAX_WAIT_MS = 300L
         private const val BROWSER_CHECK_MS = 500L
         private const val POLL_MS = 1_000L
         private const val FULL_CHECK_TICKS = 5
         private const val RETRY_MS = 600L
+        // Long enough for the browser to come up with the harmless page.
+        private const val LEAVE_MS = 1_500L
+        // After RETRY_MS + LEAVE_MS, so it also catches a browser that closes after the harmless page was asked for.
+        private const val LATE_CLOSE_MS = 2_500L
         private const val OVERLAY_MS = 2_500L
         // Longer than one missed check while swiping between reels, shorter than leaving and tapping another.
         private const val REMINDER_GAP_MS = 400L

@@ -10,6 +10,12 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 object AdultFilter {
 
+    /** Where a browser goes when Back does not leave a blocked page. */
+    const val NEUTRAL_PAGE = "https://www.google.com/"
+
+    /** Opens no web pages of its own; it is restarted on its start screen instead. */
+    const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+
     /** Browser package → view ids of its address bar. */
     val BROWSERS: Map<String, List<String>> = mapOf(
         // Incognito and Samsung's secret mode run in the same package and are covered too.
@@ -54,7 +60,7 @@ object AdultFilter {
         "org.cromite.cromite" to emptyList(),
         "us.spotco.fennec_dos" to emptyList(), // Mull
         "io.github.forkmaintainers.iceraven" to emptyList(),
-        "com.google.android.googlequicksearchbox" to emptyList(), // Google search app
+        GOOGLE_APP to emptyList(), // Google search app
     )
 
     /** Names of porn sites; matched anywhere, so searching for them is caught too. */
@@ -79,6 +85,9 @@ object AdultFilter {
     )
 
     private const val MAX_DEPTH = 40
+
+    /** Firefox's Compose toolbar: the address is only in this element's screen-reader description. */
+    private const val FIREFOX_URL_BOX = "ADDRESSBAR_URL_BOX"
 
     fun isBrowser(pkg: CharSequence?): Boolean = pkg != null && pkg.toString() in BROWSERS
 
@@ -109,10 +118,23 @@ object AdultFilter {
         val cls = node.className?.toString().orEmpty()
         if ("WebView" in cls || "GeckoView" in cls || depth > MAX_DEPTH) return
         node.text?.let { out.append(it).append('\n') }
+        if (node.viewIdResourceName == FIREFOX_URL_BOX) {
+            node.contentDescription?.let { out.append(addressFromDescription(it.toString())).append('\n') }
+        }
         for (i in 0 until node.childCount) {
             node.getChild(i)?.let { collectChromeText(it, out, depth + 1) }
         }
     }
+
+    /** " example.com/page. Search or enter address" without the hint that follows the address. */
+    fun addressFromDescription(description: String): String = description.substringBeforeLast(". ").trim()
+
+    /** True for apps without a known address bar: all their text is read, not just the address. */
+    fun readsWholeScreen(pkg: String): Boolean = BROWSERS[pkg].isNullOrEmpty()
+
+    /** After Back: true when it closed [browser] (another app is in [front]) or porn still shows. */
+    fun backWasNotEnough(browser: String, front: CharSequence?, address: String?, ownWords: Set<String>): Boolean =
+        front?.toString() != browser || (address != null && isPorn(address, ownWords))
 
     /** A porn site or a search for porn; [ownWords] are the user's extra words, matched like "porn". */
     fun isPorn(address: String, ownWords: Set<String> = emptySet()): Boolean {
