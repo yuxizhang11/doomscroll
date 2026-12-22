@@ -107,7 +107,11 @@ test('Erweiterung: Manifest ist gültig und fordert nur nötige Rechte', () => {
   assert.equal(m.incognito, 'spanning');
   assert.deepEqual([...m.permissions].sort(), ['alarms', 'nativeMessaging', 'storage', 'tabs']);
   assert.deepEqual(m.host_permissions, ['http://127.0.0.1/*'], 'nur Loopback, der Port kommt von der App');
-  assert.ok(m.browser_specific_settings.gecko.id);
+  const gecko = m.browser_specific_settings.gecko;
+  assert.ok(gecko.id);
+  // Die Adressen der Tabs gehen an ein Programm außerhalb des Browsers: Mozilla verlangt die Angabe, Firefox kennt sie ab 140.
+  assert.deepEqual(gecko.data_collection_permissions, { required: ['browsingActivity'] });
+  assert.ok(Number.parseInt(gecko.strict_min_version, 10) >= 140);
   for (const f of [m.background.service_worker, m.options_ui.page, ...Object.values(m.icons), 'options.js', 'page.css']) {
     assert.ok(fs.existsSync(path.join(dir, f)), `${f} fehlt`);
   }

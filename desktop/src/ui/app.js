@@ -300,6 +300,14 @@ function setupSteps(b) {
       h('li', null, 'Private Fenster erlauben: ', h('code', null, 'about:addons'), ' öffnen, „Doomscroll Blocker“ wählen und „In privaten Fenstern ausführen“ auf „Erlauben“ stellen.'),
       h('li', null, 'Fertig: Oben steht „Erweiterung verbunden“, sobald sich App und Erweiterung gefunden haben.'));
   }
+  if (b.id === 'firefox' && state.extension.firefoxXpi.present) {
+    const install = h('button', { type: 'button', class: 'btn primary', onclick: async () => { const r = await api.installFirefox(); if (!r.ok) toast(r.message); } }, 'In Firefox installieren');
+    return h('ol', { class: 'steps' },
+      h('li', null, 'Die signierte Erweiterung an Firefox übergeben.', h('div', { class: 'row-actions' }, install)),
+      h('li', null, 'In Firefox die Nachfrage mit „Hinzufügen“ bestätigen.'),
+      h('li', null, 'Private Fenster erlauben: ', h('code', null, 'about:addons'), ' öffnen, „Doomscroll Blocker“ wählen und „In privaten Fenstern ausführen“ auf „Erlauben“ stellen.'),
+      h('li', null, 'Fertig: Oben steht „Erweiterung verbunden“, sobald sich App und Erweiterung gefunden haben. Einen Code musst du nicht kopieren.'));
+  }
   if (b.id === 'firefox') {
     return h('ol', { class: 'steps' },
       h('li', null, 'Firefox mit der Seite zum Testen von Add-ons öffnen.', h('div', { class: 'row-actions' }, open)),
@@ -321,7 +329,7 @@ function persistenceNote(b) {
   if (b.id === 'firefox') {
     const x = state.extension.firefoxXpi;
     if (x.active) return 'Diese Installation bleibt nach Neustarts von Firefox bestehen. Sie verschwindet erst, wenn du die App deinstallierst.';
-    if (x.present) return 'Die von Mozilla signierte Fassung liegt bei, ist aber noch nicht in Firefox eingetragen. Das macht das Setup bei „Für alle Benutzer installieren“ (Administratorrechte); danach Firefox neu starten. Bis dahin gilt der temporäre Weg oben: Firefox behält ein temporär geladenes Add-on nur bis zum nächsten Neustart, dann wiederholst du die Schritte 1 und 2.';
+    if (x.present) return 'Diese Fassung ist von Mozilla signiert: Firefox behält sie auch nach einem Neustart. Ein Update der App aktualisiert sie nicht von selbst; dann „In Firefox installieren“ noch einmal wählen.';
     return 'Firefox behält temporär geladene Add-ons nur bis zum nächsten Neustart des Browsers; danach wiederholst du die Schritte 1 und 2. Dauerhaft geht das in Firefox nur mit einer von Mozilla signierten Fassung der Erweiterung. Diese Fassung der App enthält noch keine.';
   }
   return 'Entpackte Erweiterungen bleiben nach einem Neustart des Browsers geladen, solange dieser Ordner an Ort und Stelle bleibt (die App muss also installiert bleiben). Chrome und Edge fragen beim Start unter Umständen „Erweiterungen im Entwicklermodus deaktivieren“: Lass sie dort nicht ausschalten. Schaltet der Browser die Erweiterung trotzdem aus oder entfernt sie, zeigt die App „Erweiterung fehlt“; dann auf der Erweiterungsseite wieder einschalten oder die Schritte 2 und 3 wiederholen. Fest per Richtlinie installieren geht in Chrome und Edge nur auf verwalteten Rechnern (Domäne, Firmenverwaltung) oder über den jeweiligen Store; beides gibt es hier nicht.';
