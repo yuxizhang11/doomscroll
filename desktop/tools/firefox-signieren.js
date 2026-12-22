@@ -6,8 +6,9 @@
 // extension/manifest.json und eine neue Signatur; die Gecko-ID bleibt.
 //
 // Aufruf: npm run firefox:signieren
-//   Die Schlüssel kommen nur aus den Umgebungsvariablen AMO_JWT_ISSUER und AMO_JWT_SECRET (addons.mozilla.org → Developer Hub →
-//   „Manage API Keys“), nie aus einer Datei und nie in eine Ausgabe.
+//   Die Schlüssel kommen nur aus den Umgebungsvariablen WEB_EXT_API_KEY und WEB_EXT_API_SECRET (wie bei web-ext) oder AMO_JWT_ISSUER
+//   und AMO_JWT_SECRET (wie bei Claude Hub), jeweils als Paar (addons.mozilla.org → Developer Hub → „Manage API Keys“), nie aus
+//   einer Datei und nie in eine Ausgabe.
 // Ohne Schlüssel: npm run firefox:signieren -- --nur-paket <Ziel.zip> baut nur das ZIP zum Hochladen von Hand.
 
 const fs = require('node:fs');
@@ -26,6 +27,25 @@ const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).to
 function jwt(iss, secret, jetzt = Math.floor(Date.now() / 1000)) {
   const teil = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iss, jti: crypto.randomBytes(16).toString('hex'), iat: jetzt, exp: jetzt + 60 })}`;
   return `${teil}.${crypto.createHmac('sha256', secret).update(teil).digest('base64url')}`;
+}
+
+// Die Anmeldung (JWT) geht nur an Mozilla: https und Host addons.mozilla.org oder *.addons.mozilla.net (Download-Adresse der Signatur).
+function amoAdresse(a) {
+  const u = new URL(a);
+  if (u.protocol !== 'https:' || u.username || u.password || !(u.hostname === 'addons.mozilla.org' || u.hostname.endsWith('.addons.mozilla.net'))) {
+    throw new Error(`Die Anmeldung geht nur an addons.mozilla.org, nicht an ${u.hostname}.`);
+  }
+  return u.href;
+}
+
+/** Erstes vollständiges Schlüsselpaar aus der Umgebung oder null; die Namen werden nicht gemischt. */
+function schluessel(env) {
+  // Die Schlüssel enthalten keine Leerzeichen; mitkopierte Leerzeichen und Umbrüche fallen weg.
+  const wert = (name) => (env[name] || '').replace(/\s+/g, '');
+  for (const [a, b] of [['WEB_EXT_API_KEY', 'WEB_EXT_API_SECRET'], ['AMO_JWT_ISSUER', 'AMO_JWT_SECRET']]) {
+    if (wert(a) && wert(b)) return { iss: wert(a), secret: wert(b) };
+  }
+  return null;
 }
 
 /** Alle Dateien der Erweiterung mit Pfaden relativ zum Ordner (Schrägstriche), auch aus Unterordnern wie icons/. */
@@ -77,13 +97,12 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function signieren() {
   const { version, browser_specific_settings: { gecko: { id } } } = JSON.parse(fs.readFileSync(path.join(QUELLE, 'manifest.json'), 'utf8'));
-  // Die Schlüssel enthalten keine Leerzeichen; mitkopierte Leerzeichen und Umbrüche fallen weg.
-  const iss = (process.env.AMO_JWT_ISSUER || '').replace(/\s+/g, '');
-  const secret = (process.env.AMO_JWT_SECRET || '').replace(/\s+/g, '');
-  if (!iss || !secret) throw new Error('AMO_JWT_ISSUER und AMO_JWT_SECRET fehlen (addons.mozilla.org → Developer Hub → „Manage API Keys“).');
+  const paar = schluessel(process.env);
+  if (!paar) throw new Error('WEB_EXT_API_KEY und WEB_EXT_API_SECRET fehlen (addons.mozilla.org → Developer Hub → „Manage API Keys“).');
+  const { iss, secret } = paar;
   if (fs.existsSync(ZIEL) && manifestVon(ZIEL)?.version === version) throw new Error(`Version ${version} ist schon signiert. Erst "version" in extension/manifest.json erhöhen.`);
   const api = async (adresse, opt = {}) => {
-    const r = await fetch(adresse.startsWith('https:') ? adresse : API + adresse, { ...opt, headers: { ...opt.headers, Authorization: `JWT ${jwt(iss, secret)}` } });
+    const r = await fetch(amoAdresse(adresse.startsWith('https:') ? adresse : API + adresse), { ...opt, headers: { ...opt.headers, Authorization: `JWT ${jwt(iss, secret)}` } });
     if (!r.ok) throw new Error(`addons.mozilla.org antwortet ${r.status}: ${(await r.text()).slice(0, 800)}`);
     return r;
   };
@@ -122,7 +141,7 @@ async function signieren() {
     throw new Error('Die geladene Datei ist keine signierte Erweiterung dieser Version.');
   }
   fs.renameSync(neu, ZIEL);
-  console.log(`Signiert: ${ZIEL} (Version ${version}). Datei committen; der Installer trägt sie beim nächsten Bau per Firefox-Richtlinie ein.`);
+  console.log(`Signiert: ${ZIEL} (Version ${version}). Datei committen; ab dem nächsten Bau bietet die App „In Firefox installieren“ an.`);
 }
 
 if (require.main === module) {
@@ -131,4 +150,4 @@ if (require.main === module) {
   lauf.catch((e) => { console.error(e.message); process.exitCode = 1; });
 }
 
-module.exports = { jwt, paket, dateien, zipNamen, zipLesen, manifestVon, ZIEL, QUELLE };
+module.exports = { jwt, amoAdresse, schluessel, paket, dateien, zipNamen, zipLesen, manifestVon, ZIEL, QUELLE };

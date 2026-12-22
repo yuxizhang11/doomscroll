@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('doomscroll', {
   addWord: call('words:add'),
   copyToken: call('token:copy'),
   openBrowser: call('browser:open'),
+  installFirefox: call('firefox:install'),
   openExtensionFolder: call('extension:openFolder'),
   copyExtensionPath: call('extension:copyPath'),
   exportBackup: call('backup:export'),

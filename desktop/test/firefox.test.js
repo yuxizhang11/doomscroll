@@ -77,6 +77,21 @@ test('Paket für Mozilla: manifest.json oben, Unterordner dabei, keine "./"-Pfad
   }
 });
 
+test('Anmeldung geht nur an Mozilla', () => {
+  assert.ok(sign.amoAdresse('https://addons.mozilla.org/api/v5/addons/'));
+  assert.ok(sign.amoAdresse('https://versions.addons.mozilla.net/x.xpi'));
+  for (const u of ['http://addons.mozilla.org/api/', 'https://evil.example/x.xpi', 'https://addons.mozilla.org.evil.example/', 'https://user@addons.mozilla.org/', 'kein-link']) {
+    assert.throws(() => sign.amoAdresse(u), u);
+  }
+});
+
+test('Schlüssel: nur als vollständiges Paar aus der Umgebung, WEB_EXT vor AMO_JWT, Leerzeichen entfernt', () => {
+  assert.deepEqual(sign.schluessel({ WEB_EXT_API_KEY: ' a\n', WEB_EXT_API_SECRET: 'b ', AMO_JWT_ISSUER: 'c', AMO_JWT_SECRET: 'd' }), { iss: 'a', secret: 'b' });
+  assert.deepEqual(sign.schluessel({ AMO_JWT_ISSUER: 'c', AMO_JWT_SECRET: 'd' }), { iss: 'c', secret: 'd' });
+  assert.equal(sign.schluessel({ WEB_EXT_API_KEY: 'a', AMO_JWT_SECRET: 'd' }), null);
+  assert.equal(sign.schluessel({}), null);
+});
+
 test('JWT für die AMO-API: HS256, Aussteller und Ablauf, Signatur stimmt', () => {
   const secret = 'nur-ein-testwert';
   const token = sign.jwt('user:test', secret, 1_000_000);
