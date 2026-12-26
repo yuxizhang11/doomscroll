@@ -396,7 +396,7 @@ function extensionBadges() {
   const fams = Object.values(ex.families);
   const ok = fams.filter((f) => f.state === 'ok');
   const missing = fams.some((f) => f.state === 'missing');
-  const link = ok.length > 0 && !missing ? ['verbunden', 'ok'] : missing ? ['fehlt', 'bad'] : ex.needsSetup ? ['nicht eingerichtet', 'bad'] : ['Browser aus', 'idle'];
+  const link = ok.length > 0 && !missing ? ['verbunden', 'ok'] : missing ? ['fehlt', 'bad'] : ex.needsSetup ? ['nicht eingerichtet', 'bad'] : fams.some((f) => f.state === 'unknown') ? ['unbekannt', 'idle'] : ['Browser aus', 'idle'];
   const incognito = ok.length === 0 ? ['unbekannt', 'idle']
     : ok.some((f) => f.incognito === 'denied') ? ['nicht geschützt', 'bad']
     : ok.every((f) => f.incognito === 'ok') ? ['geschützt', 'ok'] : ['unbekannt', 'idle'];
