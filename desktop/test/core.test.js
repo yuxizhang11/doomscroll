@@ -8,7 +8,8 @@ const { Tracker } = require('../src/core/tracker');
 const unlock = require('../src/core/unlock');
 const backup = require('../src/core/backup');
 const { isNewer, pickRelease, isTrustedDownload, parseChangelog } = require('../src/core/version');
-const { evaluate } = require('../src/core/extension-status');
+const { evaluate, runningBrowsers } = require('../src/core/extension-status');
+const browsers = require('../src/core/browsers');
 
 /** Eine steuerbare Uhr: Datum lokal, damit Mitternacht lokal gilt. */
 function clock(y = 2026, m = 11, d = 10, h = 12, min = 0) {
@@ -574,4 +575,52 @@ test('Erweiterung: meldet, wenn private Fenster nicht erlaubt sind, und ignorier
   r = evaluate({ clients, running: null, now });
   assert.equal(r.families.firefox.state, 'unknown');
   assert.deepEqual(r.problems, []);
+});
+
+test('Laufende Browser: Testbrowser und Unterprozesse zählen nicht, der eigene Browser immer', () => {
+  const row = (Name, CommandLine, ExecutablePath = null) => ({ Name, CommandLine, ExecutablePath });
+  const set = (...rows) => [...runningBrowsers(JSON.stringify(rows))].sort();
+  const PW = 'C:\\Users\\x\\AppData\\Local\\ms-playwright\\chromium-1\\chrome-win64\\chrome.exe';
+  const FF = '"C:\\Program Files\\Mozilla Firefox\\firefox.exe"';
+
+  assert.deepEqual(set(
+    row('msedge.exe', '"C:\\Edge\\msedge.exe" --headless=new --screenshot=a.png'),
+    row('msedge.exe', '"C:\\Edge\\msedge.exe" --type=renderer --lang=de'), // Kind ohne --headless
+    row('firefox.exe', `${FF} -headless -profile C:\\t`),
+    row('firefox.exe', `${FF} -no-remote -juggler-pipe about:blank`),
+    row('firefox.exe', `${FF} -contentproc -parentPid 1 tab`),
+    row('chrome.exe', `"${PW}" --no-sandbox`, PW),
+    row('chrome.exe', `"${PW}" --no-sandbox`), // Pfad nur in der Kommandozeile
+    row('brave.exe', 'brave.exe --remote-debugging-pipe'),
+    row('opera.exe', 'opera.exe --enable-automation'),
+  ), []);
+  // Der eigene Browser zählt, auch neben Testbrowsern, mit Adressen, die nach Schaltern klingen, und ohne Kommandozeile.
+  assert.deepEqual(set(row('firefox.exe', `${FF} -headless`), row('Firefox.exe', FF)), ['firefox.exe']);
+  assert.deepEqual(set(row('firefox.exe', `${FF} -osint -url "https://example.org/ms-playwright/?a=--headless"`)), ['firefox.exe']);
+  assert.deepEqual(set(row('msedge.exe', null)), ['msedge.exe']);
+  assert.deepEqual(set(row('msedge.exe', 'msedge.exe --no-startup-window --win-session-start')), ['msedge.exe']);
+  // PowerShell liefert bei einem Treffer ein Objekt statt einer Liste, ohne Treffer nichts.
+  assert.deepEqual([...runningBrowsers(JSON.stringify(row('chrome.exe', 'chrome.exe')))], ['chrome.exe']);
+  assert.deepEqual([...runningBrowsers('')], []);
+});
+
+test('Erweiterung: „fehlt“ erst, wenn der Zustand 60 Sekunden anhält', () => {
+  const since = new Map();
+  const clients = new Map();
+  const edge = new Set(['msedge.exe']);
+  const at = (now, running = edge) => evaluate({ clients, running, now, since });
+  const tab = (now, running = edge) => browsers.browserStatus('edge', { clients, running, now, since }).state;
+  assert.equal(at(1_000).families.chromium.state, 'unknown');
+  assert.deepEqual(at(60_999).problems, []);
+  assert.equal(tab(1_000), 'unknown');
+  assert.deepEqual(at(61_000).problems.map((p) => p.key), ['chromium:missing']);
+  assert.equal(tab(61_000), 'missing');
+  // Browser geschlossen oder Meldung wieder da: die Frist beginnt neu.
+  assert.equal(at(70_000, new Set()).families.chromium.state, 'idle');
+  assert.equal(at(80_000).families.chromium.state, 'unknown');
+  clients.set('a', { browser: 'chromium', label: 'Edge', seen: 90_000, incognitoAllowed: true });
+  assert.equal(at(90_000).families.chromium.state, 'ok');
+  assert.equal(tab(90_000), 'ok');
+  assert.equal(at(200_000).families.chromium.state, 'unknown');
+  assert.equal(tab(200_000), 'unknown');
 });

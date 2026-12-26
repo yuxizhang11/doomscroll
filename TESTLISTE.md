@@ -48,6 +48,8 @@ Auf einem echten Windows-PC mit `cd desktop && npm start`; `npm test` läuft vor
 - [ ] Limit erhöhen verlangt den Satz, Verkleinern nicht.
 - [ ] Porno-Wort im Adressfeld oder in einer Suche: Tab wird auf „Diese Seite ist gesperrt“ umgeleitet, auch im privaten Fenster.
 - [ ] Private Fenster: ohne Erlaubnis zeigt die App „Private Fenster nicht erlaubt“, nach „In Inkognito zulassen“ verschwindet es.
+- [ ] Kein Browser offen, dann nur ein Testbrowser (z. B. `msedge --headless=new` oder ein Playwright-Lauf): auch nach zwei Minuten keine Meldung „Erweiterung fehlt“.
+- [ ] Verbundenen Browser schließen: keine Meldung „Erweiterung fehlt“, auch nicht kurzzeitig im Tray-Menü.
 - [ ] Erweiterung entfernen, Browser offen lassen: nach etwa 90 Sekunden kommt die Meldung „Erweiterung fehlt“, im Reiter steht „Meldet sich nicht“.
 - [ ] Beenden im Tray verlangt 20 Zeichen; Autostart ausschalten ebenfalls.
 - [ ] Neustart von Windows: App startet im Tray ohne Fenster (Autostart).
