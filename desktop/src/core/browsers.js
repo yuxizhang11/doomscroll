@@ -2,6 +2,8 @@
 // Die Browser, für die die geführte Einrichtung Knöpfe zeigt: Erkennung (Standardpfade, dann Registry „App Paths“),
 // Adressen der Erweiterungsseiten und Live-Status je Browser. Reine Logik, Dateien und Registry kommen als Funktionen herein.
 
+const { settled } = require('./extension-status');
+
 const STALE_MS = 15_000;
 
 /**
@@ -73,7 +75,7 @@ function pageUrl(id, target, extensionId) {
  * Status eines Browsers. running ist die Menge der laufenden Prozessnamen oder null (unbekannt).
  * Verbunden heißt: eine Erweiterung dieser Browser-Art hat sich in den letzten 15 Sekunden gemeldet.
  */
-function browserStatus(id, { clients, running, now }) {
+function browserStatus(id, { clients, running, now, since }) {
   const b = find(id);
   const fresh = [...clients.values()].filter((c) => c.browser === b.family && b.labels.includes(c.label) && now - c.seen <= STALE_MS);
   const isRunning = running ? running.has(b.process) : null;
@@ -82,6 +84,7 @@ function browserStatus(id, { clients, running, now }) {
   else if (isRunning === true) state = 'missing';
   else if (isRunning === false) state = 'idle';
   else state = 'unknown';
+  state = settled(since, `browser:${id}`, state, now);
   const incognito = state !== 'ok' ? 'unknown' : fresh.some((c) => c.incognitoAllowed === false) ? 'denied' : fresh.some((c) => c.incognitoAllowed === true) ? 'ok' : 'unknown';
   // Bei „Chrome oder Brave“ lässt sich nicht sagen, welcher der beiden es ist; die Oberfläche zeigt das an.
   const shared = state === 'ok' && fresh.some((c) => c.label.includes(' oder '));

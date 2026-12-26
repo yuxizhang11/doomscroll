@@ -22,7 +22,7 @@ const { Tracker } = require('./src/core/tracker');
 const unlock = require('./src/core/unlock');
 const backup = require('./src/core/backup');
 const { parseChangelog, isTrustedDownload } = require('./src/core/version');
-const { evaluate } = require('./src/core/extension-status');
+const { evaluate, runningBrowsers, FAMILIES } = require('./src/core/extension-status');
 const nm = require('./src/core/native-messaging');
 const browsers = require('./src/core/browsers');
 const flyout = require('./src/core/flyout');
@@ -42,6 +42,8 @@ const INDEX_URL = pathToFileURL(INDEX).href;
 const PORT = Number(process.env.DOOMSCROLL_PORT) || server.DEFAULT_PORT;
 const STARTED = Date.now();
 const MISSING_GRACE_MS = 90_000;
+// Mit Kommandozeile, um Testbrowser zu erkennen (tasklist liefert sie nicht).
+const PROCESS_QUERY = `$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter "${Object.values(FAMILIES).flatMap((f) => f.processes).map((p) => `Name='${p}'`).join(' OR ')}" | Select-Object Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress`;
 
 app.setAppUserModelId('com.yuxizhang.doomscroll.desktop');
 
@@ -57,7 +59,8 @@ let focusedSinceShow = false; // hatte das Fenster seit dem Öffnen den Fokus
 let httpServer = null;
 let allowQuit = false;
 let serverError = null;
-let running = null; // laufende Prozessnamen, null = unbekannt
+let running = null; // Prozessnamen der Browser des Users, null = unbekannt
+const missingSince = new Map(); // seit wann eine Erweiterung fehlt (extension-status.js, settled)
 let installed = []; // erkannte Browser: [{id, label, exe}]
 let browsersKnown = false; // die erste Suche nach Browsern ist durch
 let firefoxXpi = { present: false, active: false }; // signierte Fassung liegt bei / Firefox-Richtlinie verweist darauf
@@ -94,14 +97,19 @@ function token() {
 }
 
 function extensionState() {
-  return evaluate({ clients: tracker.clients, running, now: Date.now() });
+  return evaluate({ clients: tracker.clients, running, now: Date.now(), since: missingSince });
 }
 
 function refreshProcesses() {
   if (process.platform !== 'win32') return;
-  execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10_000 }, (err, out) => {
+  const options = { windowsHide: true, timeout: 10_000, maxBuffer: 16 * 1024 * 1024 };
+  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(PROCESS_QUERY, 'utf16le').toString('base64')], options, (err, out) => {
     if (err) return;
-    running = new Set(out.split(/\r?\n/).map((l) => /^"([^"]+)"/.exec(l)?.[1]?.toLowerCase()).filter(Boolean));
+    try {
+      running = runningBrowsers(out);
+    } catch {
+      // unlesbare Ausgabe: der letzte Stand bleibt
+    }
   });
 }
 
@@ -211,7 +219,7 @@ function viewModel() {
       // Ohne je verbundene Erweiterung öffnet sich die Oberfläche auf dem Reiter „Erweiterung“.
       needsSetup: store.data.extension_connected !== true && Object.values(ext.families).every((f) => f.state !== 'ok'),
       browsers: installed.map((b) => ({
-        id: b.id, label: b.label, ...browsers.browserStatus(b.id, { clients: tracker.clients, running, now: Date.now() }),
+        id: b.id, label: b.label, ...browsers.browserStatus(b.id, { clients: tracker.clients, running, now: Date.now(), since: missingSince }),
         incognitoLabel: browsers.find(b.id).incognito, hasDetails: browsers.pageUrl(b.id, 'details', nm.EXTENSION_ID) !== null,
       })),
     },
