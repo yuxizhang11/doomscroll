@@ -2,7 +2,7 @@
   "name": "doomscroll-desktop",
   "version": "0.1.0",
   "description": "Doomscroll Blocker für Windows: Tray-App mit Tageslimit für Instagram Reels, YouTube Shorts und TikTok im Browser.",
-  "author": "Yüxi Zhang",
+  "author": "yuxizhang11",
   "main": "main.js",
   "private": true,
   "type": "commonjs",
