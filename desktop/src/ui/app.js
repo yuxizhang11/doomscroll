@@ -297,7 +297,7 @@ function setupSteps(b) {
   if (b.id === 'firefox' && state.extension.firefoxXpi.active) {
     return h('ol', { class: 'steps' },
       h('li', null, 'Firefox einmal ganz beenden und neu starten. Die Erweiterung ist per Firefox-Richtlinie fest eingetragen und kommt von selbst (', h('code', null, 'about:policies'), ' zeigt die Richtlinie, ', h('code', null, 'about:addons'), ' die Erweiterung).'),
-      h('li', null, 'Private Fenster erlauben: ', h('code', null, 'about:addons'), ' öffnen, „Doomscroll Blocker“ wählen und „In privaten Fenstern ausführen“ auf „Erlauben“ stellen.'),
+      h('li', null, 'Private Fenster erlaubt der Installer selbst. Steht oben trotzdem „Private Fenster nicht erlaubt“: ', h('code', null, 'about:addons'), ' öffnen, „Doomscroll Blocker“ wählen und „In privaten Fenstern ausführen“ auf „Erlauben“ stellen.'),
       h('li', null, 'Fertig: Oben steht „Erweiterung verbunden“, sobald sich App und Erweiterung gefunden haben.'));
   }
   if (b.id === 'firefox' && state.extension.firefoxXpi.present) {
@@ -365,7 +365,7 @@ function pageExtension() {
 
   const admin = card('Fest erzwingen',
     h('p', null, 'Ohne Administratorrechte lässt sich nicht verhindern, dass jemand die Erweiterung entfernt oder einen anderen Browser nutzt. Mit Administratorrechten kann man sie per Browser-Richtlinie fest installieren und gegen Entfernen sperren (Chrome und Edge: ', h('code', null, 'ExtensionInstallForcelist'), ', Firefox: ', h('code', null, 'ExtensionSettings'), ', dort auch für private Fenster).'),
-    h('p', { class: 'muted' }, 'Das richtet diese App nicht ein. Es ist nur ein Hinweis.'));
+    h('p', { class: 'muted' }, 'Das richtet diese App nicht ein, es ist nur ein Hinweis. Ausnahme: Bei der Installation für alle Benutzer erlaubt der Installer die Erweiterung in den privaten Fenstern von Firefox.'));
   return [status, setup, manual, admin];
 }
 
