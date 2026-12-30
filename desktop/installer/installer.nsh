@@ -80,6 +80,9 @@
     ${If} ${Errors}
       WriteRegDWORD ${ROOT} "${DOOMSCROLL_PRIVATE}" "private_browsing" 1
     ${EndIf}
+  ${Else}
+    ; Kam die fremde Richtlinie erst später dazu, weicht unser früherer Eintrag beim nächsten Setup.
+    !insertmacro doomscrollPrivateRemove ${ROOT}
   ${EndIf}
   Pop $R2
   Pop $R1
