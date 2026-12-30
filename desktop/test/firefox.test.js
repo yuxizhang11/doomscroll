@@ -55,6 +55,17 @@ test('Installer: schreibt und entfernt den Eintrag unter dem Schlüssel der App,
   assert.doesNotMatch(nsh, /DeleteRegKey [A-Z]+ "SOFTWARE\\Policies/, 'nie den ganzen Richtlinien-Schlüssel löschen (andere Einträge bleiben)');
 });
 
+test('Installer: erlaubt private Fenster per ExtensionSettings, ohne fremde Richtlinien zu verdrängen', () => {
+  const nsh = fs.readFileSync(path.join(root, 'installer', 'installer.nsh'), 'utf8');
+  const { id } = JSON.parse(fs.readFileSync(path.join(root, 'extension', 'manifest.json'), 'utf8')).browser_specific_settings.gecko;
+  assert.ok(nsh.includes(`\\ExtensionSettings\\${id}"`), 'Unterschlüssel mit der Gecko-ID der Erweiterung');
+  assert.match(nsh, /\$\{If\} \$R2 == 0[\s\S]*ReadRegDWORD[\s\S]*\$\{If\} \$\{Errors\}\s+WriteRegDWORD [^\n]*"private_browsing" 1/, 'nur ohne verdrängte Richtlinie und ohne vorhandenen Wert');
+  assert.match(nsh, /EnumRegValue \$R1 \$\{ROOT\}[\s\S]*EnumRegValue \$R1 HKCU[\s\S]*EnumRegKey \$R1 HKCU[\s\S]*policies\.json/, 'JSON-Wert, HKCU und policies.json werden geprüft');
+  assert.match(nsh, /\$installMode == "all"[\s\S]*doomscrollPrivateAdd HKLM[\s\S]*\$\{Else\}[\s\S]*doomscrollPrivateAdd HKCU/, 'alle Benutzer: HKLM, sonst HKCU');
+  assert.match(nsh, /\$\{ifNot\} \$\{isUpdated\}[\s\S]*doomscrollPrivateRemove HKLM[\s\S]*doomscrollPrivateRemove HKCU[\s\S]*\$\{endIf\}/, 'bei einem Update bleibt der Eintrag stehen');
+  assert.doesNotMatch(nsh, /DeleteRegKey (\/ifempty )?[A-Z$\{\}]+ "\$\{DOOMSCROLL_FIREFOX\}"|DeleteRegKey [A-Z$\{\}]+ "\$\{DOOMSCROLL_/, 'Schlüssel nur löschen, wenn leer, nie den Firefox-Schlüssel');
+});
+
 test('package.json: .xpi wird als Ressource mitgeliefert, Signier-Skript ist angebunden', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.ok(pkg.build.extraResources.some((r) => r.from === 'firefox' && r.to === 'firefox' && r.filter.includes('*.xpi')));
