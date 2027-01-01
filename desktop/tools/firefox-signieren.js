@@ -7,8 +7,8 @@
 //
 // Aufruf: npm run firefox:signieren
 //   Die Schlüssel kommen nur aus den Umgebungsvariablen WEB_EXT_API_KEY und WEB_EXT_API_SECRET (wie bei web-ext) oder AMO_JWT_ISSUER
-//   und AMO_JWT_SECRET (wie bei Claude Hub), jeweils als Paar (addons.mozilla.org → Developer Hub → „Manage API Keys“), nie aus
-//   einer Datei und nie in eine Ausgabe.
+//   und AMO_JWT_SECRET (wie bei Claude Hub), jeweils als Paar (addons.mozilla.org → Developer Hub → „Manage API Keys“). Fehlt
+//   AMO_JWT_SECRET in der Umgebung, kommt es aus der DPAPI-Datei (siehe geheim()). Nie aus einer Klartext-Datei, nie in eine Ausgabe.
 // Ohne Schlüssel: npm run firefox:signieren -- --nur-paket <Ziel.zip> baut nur das ZIP zum Hochladen von Hand.
 
 const fs = require('node:fs');
@@ -36,6 +36,19 @@ function amoAdresse(a) {
     throw new Error(`Die Anmeldung geht nur an addons.mozilla.org, nicht an ${u.hostname}.`);
   }
   return u.href;
+}
+
+// Erst die Umgebung, sonst die mit DPAPI verschlüsselte Datei %USERPROFILE%\.geheim\<name>.dpapi (anlegen mit
+// C:\Claude\tools\geheim.ps1). Der Klartext kommt nur über die Pipe in diesen Prozess.
+function geheim(name, env = process.env) {
+  if (env[name]) return env[name];
+  const datei = path.join(env.USERPROFILE || os.homedir(), '.geheim', `${name}.dpapi`);
+  if (process.platform !== 'win32' || !fs.existsSync(datei)) return '';
+  // Mit dem von pwsh 7 geerbten PSModulePath lädt Windows PowerShell die falschen Module.
+  const kind = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
+  const ps = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const befehl = "[Net.NetworkCredential]::new('', (ConvertTo-SecureString ([IO.File]::ReadAllText($env:GEHEIM_DATEI).Trim()))).Password";
+  return execFileSync(ps, ['-NoProfile', '-NonInteractive', '-Command', befehl], { env: { ...kind, GEHEIM_DATEI: datei }, encoding: 'utf8', windowsHide: true }).replace(/\r?\n$/, '');
 }
 
 /** Erstes vollständiges Schlüsselpaar aus der Umgebung oder null; die Namen werden nicht gemischt. */
@@ -97,7 +110,7 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function signieren() {
   const { version, browser_specific_settings: { gecko: { id } } } = JSON.parse(fs.readFileSync(path.join(QUELLE, 'manifest.json'), 'utf8'));
-  const paar = schluessel(process.env);
+  const paar = schluessel({ ...process.env, AMO_JWT_SECRET: geheim('AMO_JWT_SECRET') });
   if (!paar) throw new Error('WEB_EXT_API_KEY und WEB_EXT_API_SECRET fehlen (addons.mozilla.org → Developer Hub → „Manage API Keys“).');
   const { iss, secret } = paar;
   if (fs.existsSync(ZIEL) && manifestVon(ZIEL)?.version === version) throw new Error(`Version ${version} ist schon signiert. Erst "version" in extension/manifest.json erhöhen.`);
@@ -150,4 +163,4 @@ if (require.main === module) {
   lauf.catch((e) => { console.error(e.message); process.exitCode = 1; });
 }
 
-module.exports = { jwt, amoAdresse, schluessel, paket, dateien, zipNamen, zipLesen, manifestVon, ZIEL, QUELLE };
+module.exports = { jwt, amoAdresse, schluessel, paket, dateien, zipNamen, zipLesen, manifestVon, ZIEL, QUELLE, geheim };
