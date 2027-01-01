@@ -118,3 +118,23 @@ test('signierte .xpi (falls schon im Repo) gehört zur aktuellen Version der Erw
   assert.ok(sign.zipNamen(sign.ZIEL).some((n) => n.startsWith('META-INF/')), 'Signatur fehlt');
   assert.equal(sign.manifestVon(sign.ZIEL).version, JSON.parse(fs.readFileSync(path.join(root, 'extension', 'manifest.json'), 'utf8')).version, 'Version in extension/manifest.json erhöht, aber nicht neu signiert');
 });
+
+test('Geheimnis: Umgebung vor DPAPI-Datei, ohne beides leer', () => {
+  const { geheim } = require('../tools/firefox-signieren');
+  const heim = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'geheim-'));
+  const env = { ...process.env, USERPROFILE: heim };
+  delete env.PROBE_GEHEIM;
+  try {
+    assert.equal(geheim('PROBE_GEHEIM', { ...env, PROBE_GEHEIM: 'aus-env' }), 'aus-env');
+    assert.equal(geheim('PROBE_GEHEIM', env), '');
+    if (process.platform !== 'win32') return;
+    const datei = require('node:path').join(heim, '.geheim', 'PROBE_GEHEIM.dpapi');
+    require('node:fs').mkdirSync(require('node:path').dirname(datei));
+    const kind = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
+    require('node:child_process').execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      "[IO.File]::WriteAllText($env:ZIEL, (ConvertFrom-SecureString (ConvertTo-SecureString 'probe-wert' -AsPlainText -Force)))"], { env: { ...kind, ZIEL: datei } });
+    assert.equal(geheim('PROBE_GEHEIM', env), 'probe-wert');
+  } finally {
+    require('node:fs').rmSync(heim, { recursive: true, force: true });
+  }
+});
